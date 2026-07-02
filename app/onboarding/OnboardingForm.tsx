@@ -266,8 +266,14 @@ export default function OnboardingForm() {
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1.5">
         <p className="font-semibold text-amber-800 uppercase tracking-wide text-[10px]">Important — please read</p>
         <p>
-          climatize.now provides <strong>AI-generated wellness guidance only</strong>. It is{" "}
+          climatize.now is a <strong>general wellbeing tool, not a medical device</strong>. It offers
+          rules-based heat-adaptation guidance and is{" "}
           <strong>not a substitute for professional medical advice, diagnosis, or treatment.</strong>
+        </p>
+        <p>
+          <strong>There is no AI running in the app.</strong> Its recommendations were designed and
+          programmed with the help of AI during development, then published as a fixed, transparent set of
+          rules — they are not generated live and are not personalised by any AI while you use it.
         </p>
         <p>
           By using this platform you accept full responsibility for your own health and safety. All
@@ -276,8 +282,9 @@ export default function OnboardingForm() {
           acclimatization programme.
         </p>
         <p>
-          The creators of climatize.now accept <strong>no liability</strong> for any injury, illness,
-          or adverse health outcome arising from use of these recommendations.
+          To the fullest extent permitted by law, the creators of climatize.now accept{" "}
+          <strong>no liability</strong> for any injury, illness, or adverse health outcome arising from
+          use of these recommendations. Nothing here removes any liability that cannot be excluded by law.
         </p>
       </div>
 
@@ -285,9 +292,9 @@ export default function OnboardingForm() {
         <input type="checkbox" name="acknowledge" className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500" />
         <span>
           I have read the disclaimer above. I understand this is{" "}
-          <strong>AI-generated wellness guidance, not professional medical advice</strong>, and that
-          I use all recommendations <strong>at my own risk</strong>. I will stop and seek medical
-          help immediately if I feel unwell.
+          <strong>general wellbeing guidance — not a medical device and not professional medical
+          advice</strong>, and that I use all recommendations <strong>at my own risk</strong>. I will
+          stop and seek medical help immediately if I feel unwell.
         </span>
       </label>
 

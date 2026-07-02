@@ -6,7 +6,7 @@ import { ShieldCheck, Alert } from "@/app/icons";
 export const metadata: Metadata = {
   title: "Privacy & terms — climatize.now",
   description:
-    "climatize.now stores nothing on a server. No accounts, no tracking. Everything you enter stays in your browser. Wellness guidance, not medical advice.",
+    "climatize.now stores nothing on a server. No accounts, no personal tracking. Everything you enter stays in your browser. Wellbeing guidance, not medical advice.",
 };
 
 export default function Privacy() {
@@ -29,7 +29,7 @@ export default function Privacy() {
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-emerald-900">
             <li>
-              <strong>No accounts, no login, no tracking.</strong> There&apos;s nothing to sign up
+              <strong>No accounts, no login, no personal tracking.</strong> There&apos;s nothing to sign up
               for.
             </li>
             <li>
@@ -64,22 +64,25 @@ export default function Privacy() {
               <a className="underline" href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">
                 GoatCounter
               </a>{" "}
-              for anonymous page-view counting — no cookies, no personal data, no cross-site tracking,
-              and no consent banner required (GDPR-exempt aggregate analytics).
+              for anonymous, aggregate page-view counts only — <strong>privacy-friendly, cookieless
+              analytics</strong>: no cookies, no personal profiles, and no cross-site tracking. We
+              consider it anonymous enough not to need a consent banner; it stores nothing on your
+              device, and blocking it changes nothing in the app.
             </li>
           </ul>
         </section>
 
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-amber-900">
-            <Alert className="h-5 w-5" /> Wellness guidance, not medical advice
+            <Alert className="h-5 w-5" /> Wellbeing guidance — not a medical device
           </h2>
           <div className="mt-2 space-y-2 text-sm leading-relaxed text-amber-900">
             <p>
-              climatize.now provides general wellness information to help you adapt to heat gradually. It
-              is <strong>not medical advice</strong>, cannot diagnose or treat any condition, and is
-              no substitute for a qualified health professional. Use it at your own discretion and
-              risk.
+              climatize.now is a <strong>general wellbeing and lifestyle tool</strong> that offers
+              information to help you adapt to hot weather gradually. It is <strong>not a medical
+              device</strong> and is not intended to diagnose, prevent, monitor, treat, or cure any
+              disease or medical condition. It is <strong>not medical advice</strong> and is no
+              substitute for a qualified health professional. Use it at your own discretion and risk.
             </p>
             <p>
               Heat illness can be serious. <strong>Stop and seek help immediately</strong> if you
@@ -98,10 +101,32 @@ export default function Privacy() {
         <section className="rounded-2xl border border-slate-100 bg-white p-5 text-sm leading-relaxed text-slate-600 shadow-sm">
           <h2 className="text-lg font-bold text-slate-900">Terms, briefly</h2>
           <p className="mt-2">
-            climatize.now is provided &quot;as is,&quot; without warranties of any kind. To the extent
-            permitted by law, the makers accept no liability for any loss or harm arising from its
-            use. By using it you agree to these terms and acknowledge it is wellness guidance, not
-            medical advice.
+            climatize.now is provided &quot;as is,&quot; without warranties of any kind. Nothing in these
+            terms excludes any liability that cannot be excluded by law (including for death or personal
+            injury caused by negligence); subject to that, and to the fullest extent permitted by law, the
+            maker accepts no liability for any loss or harm arising from its use. By using it you agree to
+            these terms and acknowledge it is <strong>wellbeing guidance, not a medical device or medical
+            advice</strong>. These terms are governed by the laws of the operator&apos;s country of
+            establishment in the European Union; if you use climatize.now as a consumer, you keep the
+            mandatory protections of the country where you live.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-slate-100 bg-white p-5 text-sm leading-relaxed text-slate-600 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900">Who runs this &amp; your data rights</h2>
+          <p className="mt-2">
+            climatize.now is an independent project run by <strong>Taner</strong>, an individual based in
+            the European Union (the data controller for GDPR purposes). You can get in touch via{" "}
+            <a className="underline" href="https://tunas.me/taner/" target="_blank" rel="noopener noreferrer">
+              tunas.me/taner
+            </a>
+            .
+          </p>
+          <p className="mt-2">
+            Because everything you enter stays in your own browser and is never sent to us, there is no
+            personal data on our side to access, correct, export, or delete — <strong>clearing your
+            browser data erases it</strong>. The only third parties that receive anything are the forecast
+            provider (Open-Meteo) and our cookieless analytics (GoatCounter), both described above.
           </p>
         </section>
       </div>

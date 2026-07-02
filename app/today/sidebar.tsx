@@ -130,7 +130,7 @@ export function Sidebar({ onStartOver }: { onStartOver: () => void }) {
       {/* Footer */}
       <div className="mt-auto border-t border-[#f4ead9] px-1.5 pt-3">
         <div className="font-mono text-[10px] leading-[1.6] text-[#a8a29e]">
-          No accounts · no tracking.
+          No accounts · no personal tracking.
           <br />
           Everything stays on your device.
         </div>

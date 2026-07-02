@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s — climatize.now",
   },
   description:
-    "A personalized, weather-driven plan to adapt to heat safely. No accounts, no tracking. Wellness guidance, not medical advice.",
+    "A personalized, weather-driven plan to adapt to heat safely. No accounts, no personal tracking. Wellbeing guidance, not medical advice.",
   keywords: [
     "heat acclimatization",
     "heat adaptation",
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "climatize.now — your daily heat-adaptation plan",
     description:
-      "A personalized, weather-driven plan to adapt to heat safely. No accounts, no tracking.",
+      "A personalized, weather-driven plan to adapt to heat safely. No accounts, no personal tracking.",
     type: "website",
     url: SITE_URL,
     siteName: "climatize.now",
@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "climatize.now — your daily heat-adaptation plan",
     description:
-      "A personalized, weather-driven plan to adapt to heat safely. No accounts, no tracking.",
+      "A personalized, weather-driven plan to adapt to heat safely. No accounts, no personal tracking.",
   },
 };
 
@@ -108,7 +108,7 @@ export default function RootLayout({
               Privacy &amp; terms
             </Link>
           </div>
-          <p className="mt-1.5">No accounts. No tracking. Everything you enter stays on your device.</p>
+          <p className="mt-1.5">No accounts. No personal tracking. Everything you enter stays on your device.</p>
         </footer>
       </body>
     </html>

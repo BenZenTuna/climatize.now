@@ -574,3 +574,51 @@ The token is stored only in the visitor's `localStorage` (`climatize.stats.gc_to
 only to GoatCounter — consistent with the no-server privacy posture. Owner action required:
 redeploy so the corrected tracker is live, then create a read-only token and paste it into
 `/stats`. tsc + static build clean.
+
+---
+
+## 2026-07-02 — Pre-launch regulatory/compliance copy pass
+
+**D37 — User-facing copy was reconciled to the truth: a rules-based WELLBEING tool with NO
+runtime AI. Copy-only; the engine, safety overlay, and thresholds (D4/D18) are untouched.**
+Prompted by an owner regulatory review ("is it safe to publish?" — GDPR / EU / AI Act). The
+review found the substance defensible but the *claims* self-contradictory and, in places, false
+or liability-increasing. Four fixes:
+
+- **No-AI honesty (the headline fix).** The onboarding disclaimer + acknowledgment called the
+  output "AI-generated wellness guidance," which (a) contradicted how-it-works' "No black-box AI,"
+  (b) implied a live AI making decisions when the runtime is a deterministic rules engine (D4),
+  and (c) *worsened* the legal position — it invites EU AI Act transparency scrutiny for a system
+  most likely outside the Act (a fixed, human-/AI-authored rules engine isn't an "AI system" under
+  the Act's Recital 12) and throws away the "transparent, auditable" framing that is the app's real
+  shield. Now stated consistently (onboarding, how-it-works, about): **no AI runs in the app; the
+  rules were designed/programmed with AI during development ("vibe coded"), then fixed and published
+  to read in full.**
+- **Wellbeing, not a medical device.** Added explicit "general wellbeing tool, not a medical
+  device; not intended to diagnose, prevent, monitor, treat, or cure any disease" language (mirrors
+  the MDR Art. 2 device definition negatively — the standard way a wellness app positions out of
+  scope). "Wellness" → "wellbeing" across surfaces. This **strengthens positioning but does not
+  settle the MDR question** — the health-screening-that-caps/withholds-plans feature is exactly what
+  could pull it into scope, so an EU regulatory/legal opinion is still required (Q2b; also Q1).
+- **"No tracking" → "No personal tracking."** The footer, metadata (×3), OG image, sidebar, and
+  how-it-works all claimed "No tracking" while GoatCounter analytics runs in production (D36) — a
+  plain misrepresentation. Reworded to "no personal tracking"; the privacy analytics note now reads
+  "privacy-friendly, cookieless analytics," and the over-confident "GDPR-exempt / no consent banner
+  required" was softened to "we consider it anonymous enough not to need a banner." OG-image badge
+  "No tracking" → "Cookieless" (fits the pill; regenerates at build).
+- **GDPR imprint + liability realism.** Owner chose: **individual operator (Taner), contact via
+  tunas.me/taner, EU-based.** Added a "Who runs this & your data rights" section to privacy (named
+  data controller + contact; and that because nothing is stored server-side there is nothing to
+  access/export/erase — clearing the browser erases local data). Added a governing-law line (the
+  operator's EU country; consumers keep their local mandatory protections) and replaced the blanket
+  "no liability for any injury" with the enforceable form ("nothing excludes liability that cannot
+  be excluded by law, including for death or personal injury… subject to that, to the fullest extent
+  permitted by law…") — EU consumer law voids a blanket personal-injury exclusion, and the 2024 EU
+  Product Liability Directive now brings software into strict product-liability scope.
+
+Scope: copy only, across `app/layout.tsx`, `app/privacy/page.tsx`, `app/how-it-works/page.tsx`,
+`app/about/page.tsx`, `app/onboarding/OnboardingForm.tsx`, `app/today/sidebar.tsx`,
+`app/opengraph-image.tsx`. 82 tests + static build clean. **Unchanged pre-launch blockers (owner
+to arrange): clinician sign-off on thresholds (Q1); EU medical-device/regulatory opinion (Q2b). A
+country-specific imprint/address may still be needed depending on the exact EU country of
+establishment.**

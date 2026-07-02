@@ -36,7 +36,9 @@ export default function About() {
             <p>
               So I turned to AI and built the dashboard I wished I&apos;d had: a daily,
               weather-driven acclimatization plan that starts gentle, respects the science, and puts
-              safety first — timed to the coolest hours, ramped to how your body responds.
+              safety first — timed to the coolest hours, ramped to how your body responds. The app itself
+              runs no AI: I used AI to design and program its rules, which are now fixed and open for
+              anyone to read.
             </p>
             <p>
               With climate change making summers hotter, I figured I&apos;m not the only one who

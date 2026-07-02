@@ -40,8 +40,10 @@ export default function HowItWorks() {
       <header className="mt-3 mb-6">
         <h1 className="text-3xl font-bold text-slate-900">How it works</h1>
         <p className="mt-2 text-slate-600">
-          climatize.now is a transparent, rules-based coach for adapting to heat safely. No black-box AI
-          — just published physiology you can read here, line by line.
+          climatize.now is a transparent, rules-based coach for adapting to heat safely.{" "}
+          <strong>There is no AI running in the app</strong> — its recommendations were designed and
+          programmed with the help of AI during development, then fixed as published physiology you can
+          read here, line by line.
         </p>
       </header>
 
@@ -153,10 +155,14 @@ export default function HowItWorks() {
 
         <Section icon={<Sparkle className="h-5 w-5" />} title="What we deliberately don't do">
           <ul className="list-disc space-y-1 pl-5">
-            <li>No machine-learning black box — the rules are transparent and auditable.</li>
-            <li>No accounts, no tracking — everything stays in your browser (see Privacy).</li>
             <li>
-              No medical claims — this is <strong>wellness guidance, not medical advice</strong>.
+              No AI or machine-learning model runs in the app — the recommendations were built with AI
+              during development, then fixed as transparent, auditable rules.
+            </li>
+            <li>No accounts, no personal tracking — everything stays in your browser (see Privacy).</li>
+            <li>
+              No medical claims — this is{" "}
+              <strong>wellbeing guidance, not a medical device or medical advice</strong>.
             </li>
           </ul>
         </Section>
@@ -190,7 +196,7 @@ export default function HowItWorks() {
       </div>
 
       <p className="mt-6 text-center text-xs text-slate-400">
-        Wellness guidance, not medical advice. See our{" "}
+        Wellbeing guidance, not medical advice. See our{" "}
         <Link href="/privacy" className="underline hover:text-slate-600">
           privacy &amp; terms
         </Link>

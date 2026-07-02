@@ -5,6 +5,40 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-02 — Pre-launch regulatory/compliance copy pass (owner-requested)
+
+Owner asked (regulatory review) whether the platform is safe to publish given it makes
+health-adjacent recommendations — GDPR / EU / AI Act. Key finding: the app is a **rules-based
+engine with NO runtime AI**, but the copy contradicted itself and overclaimed. Made copy-only
+changes (decisions **D37**); 82 tests + static build clean. **No engine/safety/threshold changes.**
+
+- **AI honesty** — removed the misleading "AI-generated wellness guidance" from the onboarding
+  disclaimer + acknowledgment (it implied a live AI and clashed with how-it-works' "No black-box
+  AI"). Now stated consistently across onboarding, how-it-works, about: **no AI runs in the app;
+  the recommendations were designed/programmed with AI during development ("vibe coded") then fixed
+  as transparent rules.**
+- **Wellbeing, not a medical device** — added explicit "general wellbeing tool, **not a medical
+  device**, not intended to diagnose/prevent/monitor/treat/cure any disease" framing (mirrors MDR
+  Art. 2 negatively) to onboarding, privacy, how-it-works; "wellness" → "wellbeing" throughout.
+  Strengthens positioning but the MDR classification still needs a professional opinion (Q2b).
+- **"No tracking" was false** (GoatCounter runs, D36) → **"No personal tracking"** everywhere
+  (footer, layout metadata ×3, sidebar, how-it-works, privacy); OG-image badge → "Cookieless".
+  Privacy analytics bullet reframed to "privacy-friendly, cookieless analytics"; the "GDPR-exempt /
+  no consent required" claim softened to a measured wording.
+- **GDPR imprint** — owner chose: individual operator (Taner), contact via tunas.me/taner, EU-based.
+  Added a "Who runs this & your data rights" section to privacy (named controller + contact; nothing
+  held server-side, so clearing the browser erases local data). Added a governing-law line + a
+  liability carve-out ("nothing excludes liability that can't be excluded by law", incl.
+  death/personal injury) to onboarding + privacy terms.
+- **Still owner's to arrange before launch (unchanged blockers):** clinician sign-off on thresholds
+  (Q1) and an EU regulatory/legal opinion on medical-device classification (Q2b). A country-specific
+  imprint/address may be needed depending on the exact EU country.
+
+Files: `app/layout.tsx`, `app/privacy/page.tsx`, `app/how-it-works/page.tsx`, `app/about/page.tsx`,
+`app/onboarding/OnboardingForm.tsx`, `app/today/sidebar.tsx`, `app/opengraph-image.tsx`.
+
+---
+
 ## 2026-07-02 — Desktop Today redesign (second Claude Design import)
 
 Owner imported a new Claude Design file (`Desktop Today.dc.html`, project

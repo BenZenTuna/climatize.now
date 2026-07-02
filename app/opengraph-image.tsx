@@ -58,7 +58,7 @@ export default function OG() {
 
         {/* Badges */}
         <div style={{ display: "flex", gap: 12, marginTop: 44 }}>
-          {(["No accounts", "No tracking", "Science-based", "Safety first"] as const).map((t) => (
+          {(["No accounts", "Cookieless", "Science-based", "Safety first"] as const).map((t) => (
             <div
               key={t}
               style={{
