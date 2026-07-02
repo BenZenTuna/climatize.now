@@ -29,6 +29,39 @@ function Section({
   );
 }
 
+// Verified canonical source URLs (DOIs / official guidance pages).
+const SRC = {
+  nwsHeatIndex: "https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml",
+  stullWetBulb: "https://doi.org/10.1175/JAMC-D-11-0143.1",
+  vecellio: "https://doi.org/10.1152/japplphysiol.00738.2021",
+  periard: "https://doi.org/10.1111/sms.12408",
+  acsm: "https://pubmed.ncbi.nlm.nih.gov/17473783/",
+  fanModelling: "https://doi.org/10.1016/S2542-5196(21)00136-4",
+  cdcHeat: "https://www.cdc.gov/heat-health/about/index.html",
+  whoHeat: "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health",
+} as const;
+
+function Src({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-orange-700 underline decoration-orange-300 underline-offset-2 hover:decoration-orange-500"
+    >
+      {children}
+    </a>
+  );
+}
+
+function Eq({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="my-1.5 overflow-x-auto rounded-lg bg-slate-50 px-3 py-2 font-mono text-[12px] leading-relaxed text-slate-700">
+      {children}
+    </div>
+  );
+}
+
 export default function HowItWorks() {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-5">
@@ -56,22 +89,25 @@ export default function HowItWorks() {
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Heat index</strong> (the &quot;feels-like&quot;) from temperature + humidity.
+              <Src href={SRC.nwsHeatIndex}><strong>Heat index</strong></Src> (the &quot;feels-like&quot;)
+              from temperature + humidity — the US National Weather Service Rothfusz regression.
             </li>
             <li>
-              <strong>Wet-bulb temperature</strong> — how much evaporative cooling is even possible.
+              <Src href={SRC.stullWetBulb}><strong>Wet-bulb temperature</strong></Src> — how much
+              evaporative cooling is even possible (Stull 2011 approximation).
             </li>
             <li>
-              <strong>A WBGT estimate</strong> — a combined heat-stress measure used in sport and
-              the military.
+              <Src href={SRC.acsm}><strong>A WBGT estimate</strong></Src> — a combined heat-stress
+              measure used in sport and the military.
             </li>
           </ul>
         </Section>
 
         <Section icon={<Droplet className="h-5 w-5" />} title="Your baseline = the heat you're used to">
           <p>
-            Heat tolerance is short-term: you build it in about 1–2 weeks of heat exposure and lose
-            it over 2–4 weeks without. So &quot;what your body is used to&quot; is best captured by
+            Heat tolerance is short-term: you{" "}
+            <Src href={SRC.periard}>build it in about 1–2 weeks</Src> of heat exposure and lose it
+            over 2–4 weeks without. So &quot;what your body is used to&quot; is best captured by
             the heat you&apos;ve actually lived through recently — not a yearly average (which
             ignores the season) and not a single day (too noisy).
           </p>
@@ -92,7 +128,8 @@ export default function HowItWorks() {
 
         <Section icon={<Activity className="h-5 w-5" />} title="The daily plan ramps gently to a real dose">
           <p>
-            The adaptation stimulus is roughly <strong>60–90 minutes of raised core temperature</strong>{" "}
+            The adaptation stimulus is roughly{" "}
+            <Src href={SRC.periard}><strong>60–90 minutes of raised core temperature</strong></Src>{" "}
             a day, from heat exposure with light activity. We start you at a gap-scaled fraction of
             that and build up over about two weeks, with most of the gains in the first week. We also
             pick the <strong>safest time-of-day window</strong> so you exercise when it&apos;s
@@ -115,8 +152,9 @@ export default function HowItWorks() {
           </p>
           <p>
             So every plan includes <strong>climate-specific guidance for the rest of the day</strong>,
-            with and without air conditioning. Whether a fan helps depends on{" "}
-            <strong>both temperature and humidity</strong>: in humid heat, moving air keeps cooling you
+            with and without air conditioning. Whether a fan helps{" "}
+            <Src href={SRC.fanModelling}>depends on <strong>both temperature and humidity</strong></Src>:{" "}
+            in humid heat, moving air keeps cooling you
             well past skin temperature because it drives evaporation from wet skin — but in hot,{" "}
             <em>dry</em> air (very roughly above 35°C / 95°F, and higher when it&apos;s humid) a fan alone
             can stop cooling and even speed dehydration. So we tell you when to wet your skin so moving
@@ -138,8 +176,9 @@ export default function HowItWorks() {
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              A <strong>hard stop</strong> in extreme conditions (around wet-bulb 28°C, heat index
-              39°C / 103°F, or WBGT 31°C) — shelter and cooling only, no exposure.
+              A <strong>hard stop</strong> in extreme conditions (around{" "}
+              <Src href={SRC.vecellio}>wet-bulb 28°C</Src>, heat index 39°C / 103°F, or WBGT 31°C) —
+              shelter and cooling only, no exposure.
             </li>
             <li>
               <strong>Health screening</strong> at sign-up (heart/kidney conditions, pregnancy, age
@@ -151,6 +190,92 @@ export default function HowItWorks() {
               &quot;stop and seek help now&quot; list on every plan.
             </li>
           </ul>
+        </Section>
+
+        <Section icon={<Activity className="h-5 w-5" />} title="The calculation, step by step">
+          <p>
+            For the curious, here is the exact pipeline that turns today&apos;s weather and your
+            profile into a number of minutes. Every value below is computed in your browser from fixed
+            formulas and constants — no server, no live AI.
+          </p>
+
+          <p className="mt-2 font-semibold text-slate-700">1. Read the real heat (three numbers)</p>
+          <p>
+            From the hourly air temperature and humidity we compute a{" "}
+            <Src href={SRC.nwsHeatIndex}>heat index</Src> (feels-like), a{" "}
+            <Src href={SRC.stullWetBulb}>wet-bulb temperature</Src> (how much evaporative cooling is
+            possible), and a <Src href={SRC.acsm}>WBGT</Src> heat-stress estimate:
+          </p>
+          <Eq>WBGT ≈ 0.7 × wet-bulb + 0.3 × air-temp&nbsp;&nbsp;(+ up to 3°C in open sun)</Eq>
+
+          <p className="mt-3 font-semibold text-slate-700">2. Your baseline and the gap</p>
+          <p>
+            Your baseline is a decay-weighted average of your home city&apos;s daily-peak heat index
+            over the last ~21 days (a ~2-week half-life, mirroring how{" "}
+            <Src href={SRC.periard}>acclimatization fades</Src>). The whole plan is driven by one
+            number:
+          </p>
+          <Eq>gap = today&apos;s peak feels-like − your home baseline&nbsp;&nbsp;(in °C)</Eq>
+
+          <p className="mt-3 font-semibold text-slate-700">3. The base dose (minutes)</p>
+          <p>Each goal has a full daily dose and a ramp length:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Adapt to a hotter place — <strong>75 min</strong>, ramped over ~8 days.</li>
+            <li>Restore my sweat response — <strong>60 min</strong>, ramped over ~14 days.</li>
+            <li>Salvage a hot trip — <strong>35 min</strong>, ramped over ~4 days.</li>
+          </ul>
+          <p className="mt-1.5">
+            A bigger gap starts you lower and climbs more slowly. A &quot;gap penalty&quot; slides from
+            0 to 1 as the gap grows from 2°C to 18°C; it sets the starting dose (60% of the full dose
+            at a tiny gap, down to 30% at a big one), stretches the ramp by up to 40%, and makes the
+            early climb more gradual:
+          </p>
+          <Eq>target = start + (full − start) × progress ^ ease&nbsp;&nbsp;·&nbsp;&nbsp;progress = adaptation-days ÷ ramp-days</Eq>
+
+          <p className="mt-3 font-semibold text-slate-700">4. Yesterday&apos;s check-in nudges it</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Warning signs (or dizziness + nausea together) → a rest day, and we ease the ramp back.</li>
+            <li>Session not completed → hold at the same target.</li>
+            <li>
+              A &quot;strain&quot; tally of low mood, poor sleep, headache, high thirst, hard effort or
+              dizziness — <strong>2 or more → reduce</strong> today by about 40%.
+            </li>
+            <li>A clean, good day → advance a little; anything in between → hold.</li>
+          </ul>
+
+          <p className="mt-3 font-semibold text-slate-700">5. Safety caps — the overlay always wins</p>
+          <p>
+            These gates sit above the whole calculation and can only ever <em>lower</em> the dose,
+            never raise it:
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Caution</strong> (wet-bulb ≥ 25°C, or feels-like ≥ 32°C / 90°F, or WBGT ≥ 28°C)
+              → capped to ~20–25 min of light activity only.
+            </li>
+            <li>
+              <strong>Hard stop</strong> (<Src href={SRC.vecellio}>wet-bulb ≥ 28°C</Src>, or feels-like
+              ≥ 39°C / 103°F, or WBGT ≥ 31°C) → no exposure; shelter and cool.
+            </li>
+            <li>
+              Your <strong>health screening</strong> tightens every threshold (by 2–3°C) and caps the
+              minutes (elevated risk ×0.7; higher risk ≤ 20 min and passive only).
+            </li>
+          </ul>
+          <p className="mt-1.5">
+            The thresholds are deliberately conservative: the critical wet-bulb limit for{" "}
+            <Src href={SRC.vecellio}>young, healthy adults is already ~30–31°C</Src>, so ours sit below
+            it — and exposure is always timed to the coolest safe window.
+          </p>
+
+          <p className="mt-3 rounded-xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">
+            <strong>Worked example.</strong> You arrive somewhere that peaks at feels-like ~38°C from a
+            home baseline of ~24°C → a 14°C gap. For &quot;Adapt to a hotter place&quot; (full 75 min),
+            that gap sets the starting fraction near 38%, so the base target is about 28 minutes.
+            Because feels-like 38°C is in the caution band, the overlay trims it to 25 minutes of light
+            activity in the coolest window — and if the wet-bulb reads 28°C it becomes a rest-and-cool
+            day instead, whatever your goal.
+          </p>
         </Section>
 
         <Section icon={<Sparkle className="h-5 w-5" />} title="What we deliberately don't do">
@@ -169,19 +294,39 @@ export default function HowItWorks() {
 
         <section className="rounded-2xl border border-slate-100 bg-white p-5 text-sm text-slate-500 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-700">Sources</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>US National Weather Service — Heat Index (Rothfusz regression).</li>
-            <li>Stull, R. (2011), &quot;Wet-Bulb Temperature from RH and Air Temperature,&quot; JAMC.</li>
-            <li>ACSM position stand on exertional heat illness; US Army WBGT flag system.</li>
-            <li>Vecellio et al. (2022), critical environmental limits, J. Appl. Physiol.</li>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5">
             <li>
-              Périard et al. (2015), &quot;Adaptations and mechanisms of human heat acclimation,&quot;
-              Scand. J. Med. Sci. Sports (timeline ~7–14 days; decay over ~2–4 weeks).
+              US National Weather Service —{" "}
+              <Src href={SRC.nwsHeatIndex}>Heat Index (Rothfusz regression)</Src>.
             </li>
-            <li>US CDC &amp; EPA excessive-heat guidance; WHO advice on fan use during heatwaves.</li>
             <li>
-              Jay et al. &amp; Morris et al. — biophysical modelling and trials of fan use (beneficial in
-              warm-humid heat, detrimental in very-hot-dry heat).
+              Stull, R. (2011),{" "}
+              <Src href={SRC.stullWetBulb}>
+                &quot;Wet-Bulb Temperature from Relative Humidity and Air Temperature&quot;
+              </Src>
+              , J. Appl. Meteorol. Climatol.
+            </li>
+            <li>
+              <Src href={SRC.acsm}>ACSM position stand on exertional heat illness</Src> (2007); US Army
+              WBGT flag system.
+            </li>
+            <li>
+              <Src href={SRC.vecellio}>Vecellio et al. (2022)</Src>, critical wet-bulb limits for young,
+              healthy adults (PSU HEAT), J. Appl. Physiol.
+            </li>
+            <li>
+              <Src href={SRC.periard}>Périard, Racinais &amp; Sawka (2015)</Src>, &quot;Adaptations and
+              mechanisms of human heat acclimation,&quot; Scand. J. Med. Sci. Sports (timeline ~7–14
+              days; decay over ~2–4 weeks).
+            </li>
+            <li>
+              US <Src href={SRC.cdcHeat}>CDC</Src> and <Src href={SRC.whoHeat}>WHO</Src> heat-health and
+              fan-use guidance during heatwaves.
+            </li>
+            <li>
+              <Src href={SRC.fanModelling}>Morris, Jay et al. (2021)</Src> — biophysical modelling of fan
+              use (beneficial in warm-humid heat, detrimental in very-hot-dry heat), Lancet Planet.
+              Health.
             </li>
             <li>
               Warm-night (&quot;tropical night&quot;) heat-mortality and sleep-in-heat literature —

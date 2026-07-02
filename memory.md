@@ -5,6 +5,61 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-02 — How-it-works: detailed calculation section + verified scientific links
+
+Owner asked to add a detailed "how the recommendation is calculated" section and scientific links to
+`/how-it-works`. Content only; the engine is untouched (I re-read the whole engine to keep the write-up
+exact). 82 tests + build clean.
+
+- **New "The calculation, step by step" section** walks the real pipeline: (1) heat-strain metrics
+  (NWS heat index, Stull wet-bulb, WBGT ≈ 0.7·Tw + 0.3·Ta, +≤3°C sun); (2) baseline (21-day
+  decay-weighted daily-peak, ~2-week half-life) + gap; (3) per-persona full dose (75/60/35) & ramp
+  (8/14/4), gap-penalty start fraction 60→30% over gap 2–18°C, ramp stretch ≤40%, concave easing, the
+  target formula; (4) feedback signals (ABORT/HOLD/REDUCE/ADVANCE, strain tally ≥2 → reduce ~40%);
+  (5) safety caps (caution wb25/hi32.2/wbgt28; hard-stop wb28/hi39.4/wbgt31; screening tighten 2–3°C,
+  elevated ×0.7, high ≤20 passive). Includes a **worked example** (gap 14°C → ~28 min base →
+  caution-capped to 25 min) that I verified against the code.
+- **Scientific links — every URL/DOI web-verified** — threaded inline + in Sources via new `Src`/`Eq`
+  helpers and a `SRC` URL map: NWS heat-index equation; Stull 2011 (doi 10.1175/JAMC-D-11-0143.1);
+  Vecellio 2022 PSU-HEAT (doi 10.1152/japplphysiol.00738.2021 — critical wet-bulb ~30.5°C, which
+  corroborates our conservative gates); Périard 2015 (doi 10.1111/sms.12408); Morris/Jay fan modelling
+  (doi 10.1016/S2542-5196(21)00136-4); ACSM 2007 position stand (**PubMed 17473783** — swapped off the
+  paywalled/bot-blocked LWW fulltext page); CDC heat-health + WHO heat/fan pages.
+- **Consistency fix:** `lib/physiology/constants.ts` `DISCLAIMER` (shown on the Today plan, mobile +
+  desktop) still said "wellness guidance" — the D37 compliance pass only scanned `.tsx`. Now "wellbeing
+  guidance — not a medical device, and not medical advice" (keeps the tested `/not medical advice/i`
+  phrasing so `plan-engine.test.ts` stays green).
+
+Files: `app/how-it-works/page.tsx`, `lib/physiology/constants.ts`. Redeploy (static export) to go live.
+
+---
+
+## 2026-07-02 — Bugfix: heat curve (+ adaptation ring) invisible on desktop — duplicate SVG ids
+
+Owner reported the heat curve (feels-like line + area) didn't render on the desktop Today layout
+but appeared on browser zoom. Root cause: **duplicate SVG paint-server ids across the two
+always-mounted layouts.** `HeatClock` (and `Ring`) render once in the mobile block (`page.tsx`,
+`lg:hidden`, first in DOM) and once in the desktop block (`desktop.tsx`, `hidden lg:block`). Both
+used hardcoded gradient ids (`hcArea`/`hcLine`, `ringG`). At desktop width the mobile block is
+`display:none`; the visible desktop chart's `fill="url(#hcArea)"` binds to the FIRST `#hcArea` in
+the document — the mobile one, inside the `display:none` subtree — which doesn't paint, so the
+gradient-filled/stroked paths vanish. Solid-colour elements (cool windows, threshold lines, NOW
+marker) never use `url(#…)`, so they always showed — matching the screenshots. A zoom forced a
+repaint that transiently resolved it.
+
+Fix: **unique gradient ids per instance via `useId()`** in `app/heat-clock.tsx` (area + line) and
+`app/adaptation-ring.tsx` (`Ring` arc). `const gid = useId().replace(/[^a-zA-Z0-9]/g, "")`
+(sanitised so it's safe inside `url(#…)`), then `hcArea-${gid}` etc. The progress-trends sparklines
+were already safe — mobile uses `pg-<key>` ids, the desktop inlined copy uses `dt-<key>`, so they
+never collide.
+
+**Rule for future charts:** any SVG gradient/filter/clipPath/pattern id in a component that can
+render in BOTH layouts (both are always in the DOM, one `display:none`) MUST be per-instance
+(`useId`), never a hardcoded string — otherwise the hidden instance steals the reference. 82 tests
++ static build clean. Owner must **redeploy** (static export) + hard-refresh for the fix to go live.
+
+---
+
 ## 2026-07-02 — Pre-launch regulatory/compliance copy pass (owner-requested)
 
 Owner asked (regulatory review) whether the platform is safe to publish given it makes

@@ -151,4 +151,4 @@ export const RECOGNITION: RecognitionGuidance = {
 };
 
 export const DISCLAIMER =
-  "This is wellness guidance, not medical advice. It can't diagnose or treat any condition. If you feel unwell, stop, cool down, and seek help.";
+  "This is wellbeing guidance — not a medical device, and not medical advice. It can't diagnose or treat any condition. If you feel unwell, stop, cool down, and seek help.";
