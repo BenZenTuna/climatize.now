@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { DC_CARD as CARD, DC_MONO_HEAD as MONO_HEAD, DC_MONO_SMALL as MONO_SMALL } from "@/app/dc-styles";
 
 /** The circular adaptation gauge (ported from the Today Dashboard design). */
@@ -11,6 +12,9 @@ export function Ring({ pct, size = 148 }: { pct: number; size?: number }) {
     sw = 12;
   const C = 2 * Math.PI * r;
   const off = C * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  // Unique gradient id per instance — Ring renders in both the mobile and desktop layouts
+  // (both always in the DOM); a hardcoded id collides and can bind to the hidden instance.
+  const ringId = `ringG-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const ticks = Array.from({ length: 36 }, (_, i) => {
     const ang = (i / 36) * 2 * Math.PI - Math.PI / 2;
     const major = i % 3 === 0;
@@ -33,7 +37,7 @@ export function Ring({ pct, size = 148 }: { pct: number; size?: number }) {
   return (
     <svg viewBox={`0 0 ${S} ${S}`} style={{ width: size, height: size, display: "block" }}>
       <defs>
-        <linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={ringId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#fbbf24" />
           <stop offset="100%" stopColor="#ea580c" />
         </linearGradient>
@@ -45,7 +49,7 @@ export function Ring({ pct, size = 148 }: { pct: number; size?: number }) {
         cy={cy}
         r={r}
         fill="none"
-        stroke="url(#ringG)"
+        stroke={`url(#${ringId})`}
         strokeWidth={sw}
         strokeLinecap="round"
         strokeDasharray={C}

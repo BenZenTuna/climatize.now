@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
 import type { HeatCurve } from "@/lib/client-program";
 import type { Units } from "@/lib/physiology/types";
@@ -14,6 +15,12 @@ import type { Units } from "@/lib/physiology/types";
 export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units: Units; statsRow?: React.ReactNode }) {
   const { feelsC: feels, windows, nowHour } = curve;
   const deg = (c: number) => `${Math.round(units === "F" ? (c * 9) / 5 + 32 : c)}°`;
+  // Unique gradient ids per instance: HeatClock renders in both the mobile and desktop
+  // layouts (both always in the DOM), so hardcoded ids collide — the visible chart could
+  // bind to the other, display:none, instance's gradient and then paint nothing.
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const areaId = `hcArea-${gid}`;
+  const lineId = `hcLine-${gid}`;
 
   const W = 680, H = 250, pL = 12, pR = 12, pT = 20, pB = 30;
   const n = feels.length, lo = 20, hi = 43, base = H - pB;
@@ -42,12 +49,12 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
       <div className="mt-3">
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
           <defs>
-            <linearGradient id="hcArea" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#f97316" stopOpacity={0.42} />
               <stop offset="55%" stopColor="#fb923c" stopOpacity={0.14} />
               <stop offset="100%" stopColor="#fb923c" stopOpacity={0} />
             </linearGradient>
-            <linearGradient id="hcLine" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id={lineId} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#f59e0b" />
               <stop offset="55%" stopColor="#f97316" />
               <stop offset="100%" stopColor="#ea580c" />
@@ -64,8 +71,8 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
             </g>
           ))}
 
-          <path d={area} fill="url(#hcArea)" />
-          <path d={line} fill="none" stroke="url(#hcLine)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={area} fill={`url(#${areaId})`} />
+          <path d={line} fill="none" stroke={`url(#${lineId})`} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
 
           {windows.map((w, i) => (
             <line key={`wt${i}`} x1={bx(w[0])} x2={bx(w[1])} y1={pT + 2} y2={pT + 2} stroke="#059669" strokeWidth={3} strokeLinecap="round" />
