@@ -8,9 +8,10 @@ import {
   pickWindowAnchor,
   findGoodWindows,
   heatwaveNormalHeatIndexC,
+  skyKindFromWmo,
   ORIGIN_BAND_HEAT_INDEX_C,
 } from "./weather/open-meteo";
-import type { MultiDayForecast, SafestWindow, WindowDisplay, HourPoint } from "./weather/open-meteo";
+import type { MultiDayForecast, SafestWindow, WindowDisplay, HourPoint, SkyKind } from "./weather/open-meteo";
 export type { WindowDisplay } from "./weather/open-meteo";
 import { generateDayPlan } from "./physiology/plan-engine";
 import { assessScreening, evaluateEnvironment } from "./physiology/safety";
@@ -194,6 +195,7 @@ export interface HeatCurve {
   feelsC: number[]; // length 24, index = local hour; raw °C (chart converts for display)
   windows: [number, number][]; // cool-window hour spans to shade [startHour, endHour]
   nowHour: number; // 0–23
+  sky: SkyKind[]; // length 24, index = local hour; forecast sky category for the icons
 }
 
 /** One upcoming day in the heatwave outlook strip. */
@@ -293,10 +295,27 @@ function buildHeatCurve(mdf: MultiDayForecast, tighten: number): HeatCurve {
   }
   const feelsC = raw.map((v) => v ?? 25);
 
+  // Per-hour WMO weather code → sky category, gap-filled the same way, for the icons.
+  const rawCode = new Array<number | null>(24).fill(null);
+  for (const p of today.hours) {
+    if (p.hour >= 0 && p.hour < 24 && p.weatherCode != null) rawCode[p.hour] = p.weatherCode;
+  }
+  let lastCode: number | null = null;
+  for (let i = 0; i < 24; i++) {
+    if (rawCode[i] != null) lastCode = rawCode[i];
+    else rawCode[i] = lastCode;
+  }
+  let nextCode: number | null = null;
+  for (let i = 23; i >= 0; i--) {
+    if (rawCode[i] != null) nextCode = rawCode[i];
+    else rawCode[i] = nextCode;
+  }
+  const sky = rawCode.map((c) => skyKindFromWmo(c));
+
   const windows = findGoodWindows(today.hours, tighten).map(
     (w) => [w.startHour, w.endHour] as [number, number],
   );
-  return { feelsC, windows, nowHour: mdf.now.hour };
+  return { feelsC, windows, nowHour: mdf.now.hour, sky };
 }
 
 export async function buildTodayView(state: AppState): Promise<TodayView> {

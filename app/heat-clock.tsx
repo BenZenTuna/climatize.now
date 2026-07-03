@@ -4,6 +4,7 @@ import { useId } from "react";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
 import type { HeatCurve } from "@/lib/client-program";
 import type { Units } from "@/lib/physiology/types";
+import type { SkyKind } from "@/lib/weather/open-meteo";
 
 /**
  * The heat curve: today's hour-by-hour feels-like as an area+line chart. The shaded
@@ -13,7 +14,7 @@ import type { Units } from "@/lib/physiology/types";
  * Ported from the Today Dashboard design.
  */
 export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units: Units; statsRow?: React.ReactNode }) {
-  const { feelsC: feels, windows, nowHour } = curve;
+  const { feelsC: feels, windows, nowHour, sky } = curve;
   const deg = (c: number) => `${Math.round(units === "F" ? (c * 9) / 5 + 32 : c)}°`;
   // Unique gradient ids per instance: HeatClock renders in both the mobile and desktop
   // layouts (both always in the DOM), so hardcoded ids collide — the visible chart could
@@ -22,7 +23,9 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   const areaId = `hcArea-${gid}`;
   const lineId = `hcLine-${gid}`;
 
-  const W = 680, H = 250, pL = 12, pR = 12, pT = 20, pB = 30;
+  // Extra bottom padding (vs. the plot) leaves room for a row of forecast sky icons
+  // just under the time labels; the plot geometry (pT→base) is unchanged.
+  const W = 680, H = 272, pL = 12, pR = 12, pT = 20, pB = 52;
   const n = feels.length, lo = 20, hi = 43, base = H - pB;
   const bx = (i: number) => pL + (i / (n - 1)) * (W - pL - pR);
   const by = (v: number) => pT + (1 - (v - lo) / (hi - lo)) * (H - pT - pB);
@@ -92,10 +95,10 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
 
           {ticks.map((hh) => (
             <g key={`x${hh}`}>
-              <line x1={bx(hh)} x2={bx(hh)} y1={base} y2={base + 5} stroke="#a8a29e" strokeWidth={1} opacity={0.55} />
+              <line x1={bx(hh)} x2={bx(hh)} y1={base} y2={base + 4} stroke="#a8a29e" strokeWidth={1} opacity={0.55} />
               <text
                 x={bx(hh)}
-                y={H - 8}
+                y={base + 16}
                 textAnchor={hh === 0 ? "start" : "middle"}
                 fontFamily='"Space Mono", monospace'
                 fontSize={12}
@@ -103,6 +106,7 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
               >
                 {hourLabel(hh)}
               </text>
+              <SkyGlyph kind={sky[hh]} cx={bx(hh)} cy={base + 34} />
             </g>
           ))}
         </svg>
@@ -126,5 +130,75 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
         The shaded band is your cool window — effort belongs there, not at the midday peak.
       </p>
     </section>
+  );
+}
+
+const CLOUD_FILL = "#9ca3af";
+const SUN_FILL = "#f59e0b";
+
+/** A small forecast sky icon (sun / partly / cloud / rain / snow / storm) at (cx, cy). */
+function SkyGlyph({ kind, cx, cy }: { kind: SkyKind; cx: number; cy: number }) {
+  const sun = (r: number, w: number) => (
+    <>
+      <circle r={r} fill={SUN_FILL} />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+        const rad = (a * Math.PI) / 180;
+        return (
+          <line
+            key={a}
+            x1={Math.cos(rad) * (r + 1.5)}
+            y1={Math.sin(rad) * (r + 1.5)}
+            x2={Math.cos(rad) * (r + 3.6)}
+            y2={Math.sin(rad) * (r + 3.6)}
+            stroke={SUN_FILL}
+            strokeWidth={w}
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </>
+  );
+  const cloud = (
+    <g fill={CLOUD_FILL}>
+      <circle cx={-3.4} cy={1} r={3.1} />
+      <circle cx={1} cy={-1.8} r={4} />
+      <circle cx={4.4} cy={1} r={2.9} />
+      <rect x={-6.4} y={1.4} width={12.4} height={3.9} rx={1.95} />
+    </g>
+  );
+
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      {kind === "SUN" && sun(3.4, 1.3)}
+      {kind === "PARTLY" && (
+        <>
+          <g transform="translate(-2.5 -2.6)">{sun(2.2, 1)}</g>
+          <g transform="translate(2 2.2)">{cloud}</g>
+        </>
+      )}
+      {kind === "CLOUD" && cloud}
+      {kind === "RAIN" && (
+        <>
+          {cloud}
+          {[-3, 0.6, 4].map((x, i) => (
+            <line key={i} x1={x} y1={5.6} x2={x - 1.1} y2={8.6} stroke="#3b82f6" strokeWidth={1.4} strokeLinecap="round" />
+          ))}
+        </>
+      )}
+      {kind === "SNOW" && (
+        <>
+          {cloud}
+          {[-3, 0.6, 4].map((x, i) => (
+            <circle key={i} cx={x} cy={7} r={1} fill="#93c5fd" />
+          ))}
+        </>
+      )}
+      {kind === "STORM" && (
+        <>
+          {cloud}
+          <polygon points="0.8,4.5 -1.8,8 0,8 -1,10.6 2.6,6.4 0.6,6.4" fill={SUN_FILL} />
+        </>
+      )}
+    </g>
   );
 }

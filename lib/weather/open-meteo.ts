@@ -89,6 +89,26 @@ export interface HourPoint {
   hour: number; // 0–23 local
   conditions: HeatConditions;
   solarLoad: number; // 0..1
+  weatherCode?: number; // WMO weather code (drives the sky icons)
+}
+
+/** A simple sky category for the forecast icons (sun / cloud / rain / …). */
+export type SkyKind = "SUN" | "PARTLY" | "CLOUD" | "RAIN" | "SNOW" | "STORM";
+
+/**
+ * Map a WMO weather code (Open-Meteo `weather_code`) to a simple sky category.
+ * See WMO 4677: 0 clear · 1–2 mainly/partly cloudy · 3 overcast · 45/48 fog ·
+ * 51–67 drizzle/rain · 71–77 snow · 80–82 rain showers · 85–86 snow showers ·
+ * 95–99 thunderstorm. Unknown/absent → SUN (graceful default).
+ */
+export function skyKindFromWmo(code: number | undefined | null): SkyKind {
+  if (code == null) return "SUN";
+  if (code >= 95) return "STORM";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "SNOW";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "RAIN";
+  if (code === 3 || code === 45 || code === 48) return "CLOUD";
+  if (code === 1 || code === 2) return "PARTLY";
+  return "SUN";
 }
 
 export interface ForecastResult {
@@ -114,6 +134,7 @@ function pointFrom(
   humidityPct: number,
   apparentTempC: number,
   radiation: number | undefined | null,
+  weatherCode?: number | null,
 ): HourPoint {
   const solarLoad = solarLoadFrom(radiation);
   return {
@@ -121,6 +142,7 @@ function pointFrom(
     hour: parseHour(time),
     solarLoad,
     conditions: deriveConditions({ tempC, humidityPct, apparentTempC, solarLoad }),
+    weatherCode: weatherCode ?? undefined,
   };
 }
 
@@ -133,7 +155,7 @@ export async function fetchForecast(
     latitude: String(latitude),
     longitude: String(longitude),
     current: "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation",
-    hourly: "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation",
+    hourly: "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation,weather_code",
     timezone: "auto",
     forecast_days: "2",
   });
@@ -159,6 +181,7 @@ export async function fetchForecast(
       h.relative_humidity_2m[i],
       h.apparent_temperature[i],
       h.shortwave_radiation?.[i],
+      h.weather_code?.[i],
     ),
   );
 
@@ -202,7 +225,7 @@ export async function fetchMultiDayForecast(
     longitude: String(longitude),
     current:
       "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation,wind_speed_10m",
-    hourly: "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation",
+    hourly: "temperature_2m,relative_humidity_2m,apparent_temperature,shortwave_radiation,weather_code",
     timezone: "auto",
     forecast_days: String(n),
   });
@@ -228,6 +251,7 @@ export async function fetchMultiDayForecast(
       h.relative_humidity_2m[i],
       h.apparent_temperature[i],
       h.shortwave_radiation?.[i],
+      h.weather_code?.[i],
     ),
   );
 
