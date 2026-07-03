@@ -1,6 +1,6 @@
 // Shared types for the physiology core. Pure data — no I/O.
 
-export type Persona = "ACCLIMATIZER" | "LEARN_TO_SWEAT" | "VACATIONER";
+export type Persona = "ACCLIMATIZER" | "LEARN_TO_SWEAT" | "VACATIONER" | "HEATWAVE_READY";
 export type AgeBand = "UNDER_18" | "18_64" | "65_PLUS";
 export type Units = "C" | "F";
 

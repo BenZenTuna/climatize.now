@@ -6,7 +6,7 @@ import { geocode, resolveOriginBaselineHeatIndexC, type GeoResult } from "@/lib/
 import { saveState, type AppState } from "@/lib/store";
 import type { AgeBand, Persona } from "@/lib/physiology/types";
 import { PlaceInput } from "./PlaceInput";
-import { Activity, ArrowRight, Droplet, MapPin, Sun, Thermometer } from "@/app/icons";
+import { Activity, ArrowRight, Droplet, Flame, MapPin, Sun, Thermometer } from "@/app/icons";
 
 const personas = [
   {
@@ -14,6 +14,12 @@ const personas = [
     icon: <Thermometer className="h-5 w-5" />,
     title: "Adapt to a hotter place",
     blurb: "Relocating or arriving somewhere hotter or more humid. Build tolerance safely over ~2 weeks.",
+  },
+  {
+    value: "HEATWAVE_READY",
+    icon: <Flame className="h-5 w-5" />,
+    title: "Get ready for a heatwave",
+    blurb: "A heat spike is coming to your mild-climate home. Prime your body before it hits, then cope safely through it.",
   },
   {
     value: "LEARN_TO_SWEAT",
@@ -42,6 +48,7 @@ export default function OnboardingForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [selectedPersona, setSelectedPersona] = useState<string>("");
   const [currentText, setCurrentText] = useState("");
   const [currentSel, setCurrentSel] = useState<GeoResult | null>(null);
   const [originText, setOriginText] = useState("");
@@ -69,9 +76,16 @@ export default function OnboardingForm() {
             : "Please tell us where you are now.",
         );
 
-      const origin =
+      let origin =
         originSel ?? (originText.trim() ? await geocode(originText).catch(() => null) : null);
       const band = String(fd.get("originBand") ?? "").trim() || null;
+
+      // Heatwave persona: the user is a local adapting to a spike at home, so when they
+      // don't name a separate home, their baseline is THIS city's own recent climate.
+      if (!origin && !band && persona === "HEATWAVE_READY") {
+        origin = { ...current };
+      }
+
       if (!origin && !band)
         return setError("Tell us where your body is used to — a home city, or pick a climate.");
 
@@ -130,7 +144,14 @@ export default function OnboardingForm() {
               key={p.value}
               className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50 has-[:checked]:ring-2 has-[:checked]:ring-orange-200"
             >
-              <input type="radio" name="persona" value={p.value} className="sr-only" />
+              <input
+                type="radio"
+                name="persona"
+                value={p.value}
+                className="sr-only"
+                checked={selectedPersona === p.value}
+                onChange={() => setSelectedPersona(p.value)}
+              />
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
                 {p.icon}
               </span>
@@ -187,6 +208,13 @@ export default function OnboardingForm() {
           We estimate what your body is used to from your home&apos;s recent weather (about the last
           3 weeks, weighted toward the most recent days).
         </p>
+        {selectedPersona === "HEATWAVE_READY" && (
+          <p className="rounded-lg bg-orange-50 px-2.5 py-2 text-xs text-orange-800">
+            You&apos;re preparing for heat at home, so you can leave this blank — we&apos;ll use your
+            current city&apos;s own recent climate as your baseline. Only set a different home if your
+            body is actually used to somewhere else.
+          </p>
+        )}
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <span>or pick a climate:</span>
           <select name="originBand" className={field + " max-w-xs"} defaultValue="">

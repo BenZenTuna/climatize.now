@@ -113,6 +113,10 @@ export const PERSONA_PROGRAM = {
   ACCLIMATIZER: { fullDoseMinutes: 75, rampDays: 8 },
   LEARN_TO_SWEAT: { fullDoseMinutes: 60, rampDays: 14 },
   VACATIONER: { fullDoseMinutes: 35, rampDays: 4 },
+  // HEATWAVE_READY runs on its own heatwave module (detect → prepare → cope), not
+  // the ambient-exposure ramp, but it still flows through the shared engine, so it
+  // needs an entry. Values mirror a short, damage-control ramp (like the vacationer).
+  HEATWAVE_READY: { fullDoseMinutes: 45, rampDays: 6 },
 } as const;
 
 // How the daily target ramps from a gentle start to the full dose. The starting
@@ -126,6 +130,43 @@ export const RAMP = {
   largeGapRampStretch: 0.4, // a full-penalty gap lengthens the ramp by up to 40%
   largeGapCurve: 0.5, // …and makes the early climb more gradual (concave)
   decayPerMissedDay: 0.5, // adaptation-days lost per fully-missed day
+} as const;
+
+// ---------------------------------------------------------------------------
+// Heatwave mode (for people in a MILD climate facing a sudden heat spike they're
+// not adapted to). What makes a temperate-zone heatwave dangerous is the ANOMALY
+// relative to what locals are used to, not an absolute temperature — an
+// unacclimatized population plus no cooling infrastructure is why these waves are
+// the deadliest kind (2003 Europe; 2021 Pacific-NW heat dome). So a "heatwave day"
+// here is judged BOTH in absolute terms AND relative to the local recent baseline.
+// This makes the detection self-correcting: for someone already living in a hot
+// climate the anomaly is small, so their normal hot day is not flagged as a wave.
+// ---------------------------------------------------------------------------
+export const HEATWAVE = {
+  absoluteFloorC: 30, // a day's peak feels-like must reach this to count as a wave day
+  anomalyC: 8, // …AND be this many °C above the local recent baseline
+  minRunDays: 2, // a future run of ≥ this many consecutive hot days = an incoming wave
+  prepareHorizonDays: 10, // only look this far ahead for an incoming wave
+} as const;
+
+// Short-term heat acclimation via ARTIFICIAL heat, for the days BEFORE the wave —
+// because in a mild climate there's no ambient heat to train in yet. The strongest
+// practical evidence is post-exercise hot-water immersion (a ~40°C bath for ~40 min
+// right after easy exercise, daily, lowers resting + exercising core temperature in
+// temperate-dwelling people — Zurawlew et al. 2016/2018); sauna bathing is an
+// equivalent, culturally-natural route in the Nordics (Scoon et al. 2007). The dose
+// ramps from a gentle start toward the full dose as the wave approaches (progress is
+// driven by days-until-wave, so it needs no logs). Screening tightens or withholds
+// it, since sauna/hot baths raise core temperature and load the heart.
+export const HEATWAVE_PROTOCOL = {
+  rampDays: 6, // ramp the artificial-heat dose to full over ~this many pre-wave days
+  bathStartMinutes: 15,
+  bathFullMinutes: 40, // Zurawlew protocol: ~40 min
+  bathHotTempC: 40, // Zurawlew protocol: 40°C
+  bathWarmTempC: 38, // gentler bath temperature for elevated-risk users
+  saunaStartMinutes: 8,
+  saunaFullMinutes: 20,
+  elevatedFactor: 0.7, // elevated-risk users get a shorter, gentler session
 } as const;
 
 // Recognition guidance shipped with EVERY plan (brief §4).

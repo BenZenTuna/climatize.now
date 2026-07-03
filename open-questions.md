@@ -45,6 +45,47 @@ so I could let a strong sweat response nudge progress up (and a stubbornly poor 
 It's a small, defensible refinement; I left it out for now to avoid changing the tested scoring
 without your nod. Say the word and I'll wire it in (with tests). Not a blocker.
 
+### Q6 — Two new adaptation directions (owner brainstorm 2026-07-03)
+Owner asked to design two new plan types "scientifically." **(a) heatwave mode is now BUILT**
+(2026-07-03, decisions D38). **(b) cold adaptation remains proposed/parked** — the open decision
+below is whether to green-light it as a v2 domain.
+
+**(a) Sudden heatwave in a mild/Nordic climate — BUILT (see D38).**
+The insight: temperate-zone heatwaves kill *because* the population is unacclimatized and has no
+AC/infrastructure (2003 Europe, 2021 Pacific-NW heat dome); you usually can't finish a 7–14 day
+acclimatization before/inside a short wave. So it's really two sub-modes:
+  - *Anticipatory* (forecast shows a spike in N days): short-term heat acclimation via **artificial
+    heat**, since there's no ambient heat to train in yet — post-exercise **hot bath** (~40°C, ~40 min,
+    Zurawlew 2016/2018) or **sauna** (Nordic-perfect; Scoon 2007). 5–6 days buys partial but real
+    protection.
+  - *Acute* (wave is here): **cope, don't adapt** — behavioral cooling, hydration, activity timing,
+    cool spaces, overnight recovery, check on the vulnerable. Mostly reuses `recovery.ts`,
+    `overnight.ts`, the fan rule.
+  Architecture fit is clean: a new persona (e.g. `HEATWAVE_READY`) where **origin == current** so the
+  existing `heatGapC`→`rampTargetMinutes` already models the challenge; new bits are forecast
+  spike-detection (multi-day fetch already exists), an **artificial-heat dose type**, and a
+  prepare→cope phase switch. Sauna/bath needs cardiovascular gating (existing screening covers it).
+
+**(b) Hot-climate person moving to a COLD country — LARGE lift, a parallel safety domain.**
+Genuinely different physics: it inverts the safety overlay. Human cold adaptation is modest and
+mostly behavioral — habituation (blunted distress, ~1–2 wks), metabolic (BAT / non-shivering
+thermogenesis, weeks; hot-climate people start low so they *can* gain), insulative (slow), plus
+local CIVD for hands/feet. Program = behavior-first (layering, wind/wet, progressive outdoor time,
+graded cool showers) then optional metabolic conditioning. **Critical safety point with no heat
+analog: habituation can MASK danger** — you feel fine while frostbite/hypothermia risk is unchanged.
+  Needs a **parallel cold track** mirroring the heat modules: `cold-math` (wind chill, frostbite-time),
+  a `cold-safety` overlay (env hard-stops on wind chill/extreme cold; **cold-specific screening** —
+  cardiovascular, Raynaud's, cold-induced asthma; **hypothermia/frostbite/trench-foot recognition** +
+  a "shivering stopped = emergency" stop-now list), a gentler habituation ramp, a cold plan-engine.
+  Store gains a `domain: HEAT | COLD` flag; the gap inverts (`originBaseline − currentWindChill`).
+  **Cold-water immersion (cold-shock gasp reflex → drowning/cardiac) must be gated hard or excluded**
+  in favour of cold showers/air. Reuses the store, weather layer, daily-loop UX, and privacy model.
+
+**Recommendation:** (a) is done; **(b) is the live decision** — green-light cold as a v2 domain? It's
+compelling and on-brand ("climatize" both ways) but doubles the safety surface (its own overlay +
+its own clinician review). **Both** lean on the clinician sign-off parked in **Q1**; the heatwave
+sauna/hot-bath contraindications specifically want a clinician's eyes before real-world use.
+
 ---
 
 ## Resolved

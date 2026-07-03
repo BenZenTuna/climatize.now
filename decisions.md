@@ -622,3 +622,51 @@ Scope: copy only, across `app/layout.tsx`, `app/privacy/page.tsx`, `app/how-it-w
 to arrange): clinician sign-off on thresholds (Q1); EU medical-device/regulatory opinion (Q2b). A
 country-specific imprint/address may still be needed depending on the exact EU country of
 establishment.**
+
+---
+
+## 2026-07-03 — Heatwave mode: a new persona for mild-climate heat spikes
+
+**D38 — `HEATWAVE_READY` is a distinct, phase-driven plan type built as a SEPARATE pure module,
+NOT by changing the safety overlay or the ambient plan engine.** Owner asked (brainstorm, Q6) to
+design adaptation for people in a mild climate hit by a sudden heatwave, then to build it. The
+science says a temperate-zone wave can't be met with a full 7–14 day acclimatization (too little
+time), so the mode is two sub-modes switched by the forecast, implemented in a new
+`lib/physiology/heatwave.ts` (`detectHeatwave` → `heatwavePreparePlan` / `heatwaveCopePlan`). Key
+decisions and why:
+
+- **Detection is ANOMALY-relative to the local baseline, plus an absolute floor.** A day is a
+  heatwave day when its peak feels-like is ≥ `HEATWAVE.absoluteFloorC` (30°C) AND ≥ `HEATWAVE.anomalyC`
+  (8°C) above the person's local recent baseline. This is self-correcting: the same 42°C forecast reads
+  as ONGOING for a cool-adapted local (baseline ~20°C) but NONE for a hot-adapted one (baseline ~36°C).
+  Verified live against real Open-Meteo (Oslo mild → NONE; Seville 42°C → ONGOING at baseline 20, NONE
+  at baseline 36). Phases: `NONE` / `PREPARE` (a future run of ≥`minRunDays` within `prepareHorizonDays`)
+  / `ONGOING` (today already hot, any length — the person needs coping now).
+- **PREPARE uses ARTIFICIAL heat, ramped by the countdown (log-free).** In a mild climate there's no
+  ambient heat to train in before the wave, so the protocol is a daily post-exercise ~40°C / ~40-min
+  hot bath (Zurawlew 2016/2018) or ~20-min sauna (Scoon 2007), ramping from a gentle start toward the
+  full dose as `daysUntil` → 1. Progress is derived purely from days-until-wave, so it needs no logs
+  or adaptation replay.
+- **Screening gates the artificial-heat dose (reusing the untouched overlay).** `heatwavePreparePlan`
+  calls `assessScreening`: ELEVATED shortens (`elevatedFactor` 0.7) and cools the bath (40→38°C); HIGH
+  WITHHOLDS the hot protocol entirely (`withheld: true`, 0 min) and routes to a clinician + behavioural
+  prep — because saunas/hot baths raise core temperature and load the heart. The safety overlay
+  (`safety.ts`) and the ambient plan engine (`plan-engine.ts`) are **byte-for-byte unchanged**;
+  `generateDayPlan` still runs for the persona (its recognition list, rest-of-day and overnight cards
+  are reused), but nothing in it was modified.
+- **ONGOING is COPE, not adapt.** `heatwaveCopePlan` gives the evidence-based heat-health actions
+  (coolest/cooled space, block sun by day + flush heat at night, wet skin + moving air, drink on a
+  schedule, avoid the peak, **check on the vulnerable**), reusing `recovery.ts` + `overnight.ts`. The
+  daily safety overlay still governs whether any outdoor activity is safe.
+- **origin == current for this persona.** A heatwave user is a local, so the baseline is their CURRENT
+  city's own recent climate. Onboarding defaults the origin to the current location when they don't
+  name a separate home (they can still set one).
+- **UI is a dedicated, responsive `app/today/heatwave.tsx`**, branched from `/today` when
+  `view.heatwave` is set; the other personas' mobile+desktop layout is untouched. `buildProgramView`
+  and the history-write are skipped for the persona (it has no rolling program/ring). `buildTodayView`
+  fetches a longer forecast horizon (`prepareHorizonDays + minRunDays + 1`) so a building wave is visible.
+
+All numbers live in `constants.ts` (`HEATWAVE`, `HEATWAVE_PROTOCOL`, `PERSONA_PROGRAM.HEATWAVE_READY`),
+labelled and tunable, and remain **pending clinician review (Q1)** — the sauna/hot-bath
+contraindications especially. 94 tests (+12 in `heatwave.test.ts`) + tsc + static export clean; the
+forecast→detection path verified live. Cold adaptation (Q6b) stays parked as a possible v2 domain.

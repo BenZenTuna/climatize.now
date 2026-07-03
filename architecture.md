@@ -66,6 +66,7 @@ app/                      Next.js routes — all Client Components
     desktop.tsx             sidebar + 12-col bento dashboard (lg+)
     sidebar.tsx             desktop left nav (in-page anchors + settings actions)
     program-calendar.tsx    desktop 7-across day-card grid (ProgramView.days)
+    heatwave.tsx            HEATWAVE_READY persona screen (prepare / cope / all-clear)
     shared.tsx              SAFE palette + plan chrome shared by both layouts
   change-cities/          settings: update destination/origin, KEEP progress [done]
   plan/                   redirect → /today (program merged into Today)      [done]
@@ -82,6 +83,7 @@ lib/
     safety.ts               the overlay (env gates + screening tiers)
     acclimatization.ts      gap, ramp, decay, feedback scoring
     plan-engine.ts          persona-aware plan generator
+    heatwave.ts             heatwave mode: detect → prepare (sauna/bath) → cope
   weather/
     open-meteo.ts           geocoding + single & multi-day forecast (browser) [done]
 next.config.ts            output: "export" (static site)                     [done]

@@ -30,6 +30,7 @@ import {
 import { fmtTemp, fmtTempRange, PERSONA_LABEL } from "@/lib/units";
 import type { Units } from "@/lib/physiology/types";
 import { DesktopToday } from "@/app/today/desktop";
+import { HeatwaveToday } from "@/app/today/heatwave";
 import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard } from "@/app/today/shared";
 
 export default function TodayPage() {
@@ -58,7 +59,13 @@ export default function TodayPage() {
     setError(false);
     setView(null);
     setProgram(null);
-    Promise.all([buildTodayView(state), buildProgramView(state)])
+    // The heatwave persona has its own phase-driven screen and doesn't use the rolling
+    // acclimatization program, so skip that build for it.
+    const wantProgram = state.persona !== "HEATWAVE_READY";
+    Promise.all([
+      buildTodayView(state),
+      wantProgram ? buildProgramView(state) : Promise.resolve(null),
+    ])
       .then(([t, p]) => {
         if (cancelled) return;
         setView(t);
@@ -72,7 +79,7 @@ export default function TodayPage() {
   }, [ready, fetchKey]);
 
   useEffect(() => {
-    if (!view || !state) return;
+    if (!view || !state || state.persona === "HEATWAVE_READY") return;
     const D = currentProgramDay(state);
     const h = {
       targetMinutes: view.plan.exposureMinutesTarget,
@@ -88,7 +95,8 @@ export default function TodayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
-  if (!ready || (state && (!view || !program) && !error)) {
+  const needsProgram = state?.persona !== "HEATWAVE_READY";
+  if (!ready || (state && (!view || (needsProgram && !program)) && !error)) {
     return <Centered>Reading the live weather…</Centered>;
   }
   if (!state) return <Centered>Redirecting…</Centered>;
@@ -104,13 +112,31 @@ export default function TodayPage() {
   }
 
   const v = view!;
-  const p = program!;
   const units = state.units;
+  const loggedToday = !!state.logs[v.programDay];
+  const setUnits = (u: Units) => update({ ...state, units: u });
+
+  // Heatwave persona → its own phase-driven screen (prepare / cope / all-clear).
+  if (v.heatwave) {
+    return (
+      <HeatwaveToday
+        v={v}
+        state={state}
+        units={units}
+        setUnits={setUnits}
+        loggedToday={loggedToday}
+        onStartOver={() => {
+          reset();
+          router.push("/onboarding");
+        }}
+      />
+    );
+  }
+
+  const p = program!;
   const { plan } = v;
   const safety = SAFE[plan.safetyLevel];
   const SafetyIcon = plan.safetyLevel === "NORMAL" ? ShieldCheck : Alert;
-  const loggedToday = !!state.logs[v.programDay];
-  const setUnits = (u: Units) => update({ ...state, units: u });
 
   return (
     <>

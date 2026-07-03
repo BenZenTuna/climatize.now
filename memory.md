@@ -5,6 +5,60 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-03 — BUILT: heatwave mode (`HEATWAVE_READY` persona) — direction (a) from the brainstorm
+
+Owner said "build the heatwave mode first," so I built it end-to-end (decisions **D38**). 94 tests
+(+12) + tsc + static export clean; the forecast→detection path **verified live** against real
+Open-Meteo (Oslo → NONE; Seville's real 42°C spell → ONGOING for a cool baseline, NONE for a hot one
+— the anomaly logic self-corrects). **The safety overlay (`safety.ts`) and ambient plan engine
+(`plan-engine.ts`) were NOT touched.**
+
+- **New pure module `lib/physiology/heatwave.ts`** — `detectHeatwave` (phases NONE / PREPARE / ONGOING,
+  judged relative to the local baseline + an absolute floor, so a hot day only counts as a *wave* when
+  it's well above what that body is used to), `heatwavePreparePlan` (pre-wave **artificial-heat**
+  protocol: ~40°C/40-min hot bath or ~20-min sauna, ramped by days-until-wave, **screening-gated** —
+  ELEVATED shortens+cools, HIGH withholds → clinician), `heatwaveCopePlan` (behavioural coping for
+  living through the wave: cool space, block sun/flush at night, wet skin+air, drink on schedule, avoid
+  the peak, check on the vulnerable). Reuses the untouched `assessScreening` + `recovery.ts`/`overnight.ts`.
+- **Constants** in `constants.ts`: `HEATWAVE` (floor 30°C, anomaly 8°C, minRun 2, horizon 10) +
+  `HEATWAVE_PROTOCOL` (bath/sauna ramp, elevated 0.7×) + `PERSONA_PROGRAM.HEATWAVE_READY`. Pending
+  clinician review (Q1) like the rest.
+- **Wiring**: `HEATWAVE_READY` added to `Persona`; `computeHeatwave` in `client-program.ts` attaches a
+  `heatwave` view to `TodayView` (longer forecast horizon); `buildTodayView` unchanged for others.
+  Onboarding gets a 4th goal card and defaults the baseline to the CURRENT city for this persona
+  (they're a local: origin == current). `units.ts` label added.
+- **UI**: dedicated responsive `app/today/heatwave.tsx`, branched from `/today` when `view.heatwave` is
+  set (prepare countdown+protocol / cope guidance / all-clear + a week-outlook strip + reused warning
+  signs). Other personas' Today layout untouched; `buildProgramView` + history-write skipped for it.
+- **Not yet**: no live browser click-through (no headless browser in this env) — verified via
+  tsc+tests+build+live-data instead; the sauna/bath contraindications still want clinician eyes (Q1).
+  Owner must **redeploy** (static export) to ship.
+
+---
+
+## 2026-07-03 — Brainstorm: two new adaptation directions (a=heatwave now BUILT above; b=cold parked)
+
+Owner asked to design two new plan types "scientifically": (a) a **sudden heatwave in a mild/Nordic
+climate**, and (b) a **hot-climate person moving to a cold country**. I re-read the whole engine
+(safety overlay, gap→ramp, feedback, recovery/overnight) and produced a full scientific + architecture
+plan in my reply. **(a) was subsequently built — see the entry above (D38). (b) cold stays parked as
+a possible v2 domain (`open-questions.md` Q6).** Headlines:
+- **(a) heatwave = MODERATE lift, reuses the heat engine.** It's two sub-modes — *anticipatory*
+  short-term acclimation via **artificial heat** (post-exercise 40°C hot bath / sauna, since there's
+  no ambient heat to train in before the wave) and *acute coping* (behavioral cooling, reusing
+  `recovery.ts`/`overnight.ts`/fan rule). Fits as a new persona where **origin == current** so the
+  existing gap/ramp already models it; new bits = forecast spike-detection, an artificial-heat dose
+  type, a prepare→cope phase switch.
+- **(b) cold = LARGE lift, a parallel safety domain** (inverts the overlay). Needs a `cold/` track:
+  wind-chill math, a cold-safety overlay (hypothermia/frostbite recognition, cold-specific screening —
+  cardiovascular/Raynaud's/cold-asthma), a gentler habituation ramp. Store gains `domain: HEAT|COLD`;
+  gap inverts. Key honesty point: **habituation can mask danger**. Cold-water immersion must be gated
+  hard or excluded.
+- **Recommendation:** build (a) first; treat (b) as a v2 domain. Both need the Q1 clinician sign-off;
+  (b) needs its own cold-threshold review.
+
+---
+
 ## 2026-07-02 — How-it-works: detailed calculation section + verified scientific links
 
 Owner asked to add a detailed "how the recommendation is calculated" section and scientific links to

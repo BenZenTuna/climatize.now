@@ -21,6 +21,7 @@ export const PERSONA_LABEL: Record<string, string> = {
   ACCLIMATIZER: "Acclimatizing to a hotter place",
   LEARN_TO_SWEAT: "Restoring my sweat response",
   VACATIONER: "Salvaging a hot trip",
+  HEATWAVE_READY: "Getting ready for a heatwave",
 };
 
 /** A text-color class for a heat-index value, so "feels like" reads its danger at a glance. */
