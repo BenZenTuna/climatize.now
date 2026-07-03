@@ -8,6 +8,7 @@ import {
   type HeatwaveDetection,
 } from "../heatwave";
 import type { ScreeningFlags } from "../types";
+import { median, decayWeightedMean } from "../../weather/open-meteo";
 
 const CLEAN: ScreeningFlags = {
   ageBand: "18_64",
@@ -142,5 +143,37 @@ describe("heatwave cope guidance", () => {
     const plan = heatwaveCopePlan(detection({ phase: "ONGOING", daysUntil: 0, hotDaysInRun: 2, peakC: 35 }), high);
     expect(plan.riskTier).toBe("HIGH");
     expect(plan.cautions.join(" ")).toMatch(/heart condition/i);
+  });
+});
+
+describe("median", () => {
+  it("handles odd, even, and empty lists", () => {
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([1, 2, 3, 4])).toBe(2.5);
+    expect(median([])).toBe(0);
+  });
+});
+
+describe("heatwave reference is robust to a wave already in progress", () => {
+  // What a city's recent daily peaks look like when the user opens the app mid-wave:
+  // ~12 normal days at 18°C, then a 10-day heat spell at 34°C (oldest → newest).
+  const midWaveSeries = [...Array(12).fill(18), ...Array(10).fill(34)];
+
+  it("median holds near the true normal while a decay-weighted mean gets dragged up", () => {
+    // The median barely moves; the recency-weighted mean is pulled well up by the wave.
+    expect(median(midWaveSeries)).toBe(18);
+    expect(decayWeightedMean(midWaveSeries)).toBeGreaterThan(25);
+  });
+
+  it("still detects the wave with the median reference, where the contaminated mean misses it", () => {
+    // A forecast that's plainly in the wave (feels ~33–34°C every day).
+    const forecast = days([34, 34, 33, 33]);
+
+    // Fix: median reference → the anomaly is real → ONGOING.
+    expect(detectHeatwave(forecast, median(midWaveSeries)).phase).toBe("ONGOING");
+
+    // Old behaviour: the recency-weighted baseline has absorbed the wave, so the same
+    // 34°C reads as "normal for here" (anomaly < 8°C) and the wave hides itself.
+    expect(detectHeatwave(forecast, decayWeightedMean(midWaveSeries)).phase).toBe("NONE");
   });
 });

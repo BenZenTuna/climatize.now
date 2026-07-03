@@ -478,18 +478,34 @@ export function decayWeightedMean(oldestFirst: number[], halfLifeDays = 14): num
 }
 
 /**
+ * Median of a numeric list. Unlike a mean it's robust to outliers, so a short run of
+ * abnormally hot days (an in-progress heatwave) barely moves it — which is exactly why
+ * the heatwave reference uses it instead of a recency-weighted mean.
+ */
+export function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+/**
  * Origin baseline from the home location's RECENT ACTUAL weather: a decay-weighted
  * average of the last `pastDays` daily-peak heat indices (recent days weighted more).
  * This is the physiologically right signal — heat acclimatization is set by the heat
  * you've lived through over the last ~2–3 weeks, and it automatically captures the
  * season. Returns null if it can't be computed (caller falls back to a band).
  */
-export async function recentOriginBaselineHeatIndexC(
+/**
+ * The past `pastDays` days' DAILY-PEAK heat index (°C), ordered oldest→newest. Shared
+ * by the origin baseline (decay-weighted, for the travel personas) and the heatwave
+ * reference (median, robust to an in-progress wave). Returns null if it can't fetch.
+ */
+async function pastDailyPeakHeatIndicesC(
   latitude: number,
   longitude: number,
-  pastDays = 21,
-  halfLifeDays = 14,
-): Promise<number | null> {
+  pastDays: number,
+): Promise<number[] | null> {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
@@ -518,8 +534,34 @@ export async function recentOriginBaselineHeatIndexC(
   const peaksOldestFirst = [...peakByDay.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, v]) => v);
-  if (peaksOldestFirst.length === 0) return null;
-  return decayWeightedMean(peaksOldestFirst, halfLifeDays);
+  return peaksOldestFirst.length > 0 ? peaksOldestFirst : null;
+}
+
+export async function recentOriginBaselineHeatIndexC(
+  latitude: number,
+  longitude: number,
+  pastDays = 21,
+  halfLifeDays = 14,
+): Promise<number | null> {
+  const peaks = await pastDailyPeakHeatIndicesC(latitude, longitude, pastDays);
+  return peaks ? decayWeightedMean(peaks, halfLifeDays) : null;
+}
+
+/**
+ * The heatwave-detection reference: a robust "normal daily high" for this place — the
+ * MEDIAN of the last `pastDays` daily-peak heat indices. Using the median (not a
+ * recency-weighted mean) means an in-progress heat spike, even one several days long,
+ * barely shifts it — so the anomaly still registers when the user is ALREADY inside the
+ * wave, instead of the wave quietly redefining "normal" upward. A longer window than the
+ * adaptation baseline (default 35 days) makes it steadier still. Null if it can't fetch.
+ */
+export async function heatwaveNormalHeatIndexC(
+  latitude: number,
+  longitude: number,
+  pastDays = 35,
+): Promise<number | null> {
+  const peaks = await pastDailyPeakHeatIndicesC(latitude, longitude, pastDays);
+  return peaks ? median(peaks) : null;
 }
 
 /**

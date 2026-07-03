@@ -7,6 +7,7 @@ import {
   fetchMultiDayForecast,
   pickWindowAnchor,
   findGoodWindows,
+  heatwaveNormalHeatIndexC,
   ORIGIN_BAND_HEAT_INDEX_C,
 } from "./weather/open-meteo";
 import type { MultiDayForecast, SafestWindow, WindowDisplay, HourPoint } from "./weather/open-meteo";
@@ -205,13 +206,14 @@ export interface HeatwaveForecastPoint {
 /**
  * The heatwave view — only set for the HEATWAVE_READY persona. Carries the detection
  * plus whichever plan the phase calls for (PREPARE → artificial-heat protocol,
- * ONGOING → coping guidance; both null when NONE), the local baseline, and a short
- * forecast strip for context.
+ * ONGOING → coping guidance; both null when NONE), the robust local "normal" the
+ * anomaly is measured against, and a short forecast strip for context.
  */
 export interface HeatwaveTodayData {
   detection: HeatwaveDetection;
   prepare: HeatwavePreparePlan | null;
   cope: HeatwaveCopePlan | null;
+  /** The place's robust "normal daily high" (median of a long recent window), °C. */
   baselineC: number;
   forecast: HeatwaveForecastPoint[];
 }
@@ -238,12 +240,17 @@ export interface TodayView {
 
 /**
  * The heatwave view for the HEATWAVE_READY persona (null otherwise). Reads each
- * forecast day's PEAK feels-like and classifies the run relative to the local recent
- * baseline (what the body is used to), then builds the phase-appropriate plan.
+ * forecast day's PEAK feels-like and classifies the run relative to `referenceC` — a
+ * robust "normal daily high" for this place (median of a long recent window) so that a
+ * wave already in progress can't quietly redefine normal upward and hide itself.
  */
-function computeHeatwave(mdf: MultiDayForecast, state: AppState): HeatwaveTodayData | null {
+function computeHeatwave(
+  mdf: MultiDayForecast,
+  state: AppState,
+  referenceC: number,
+): HeatwaveTodayData | null {
   if (state.persona !== "HEATWAVE_READY") return null;
-  const baselineC = originBaseline(state);
+  const baselineC = referenceC;
   const hwDays = mdf.days.map((d, i) => ({
     peakHeatIndexC: d.peak.heatIndexC,
     label: i === 0 ? "Today" : fmtWeekday(d.date),
@@ -296,10 +303,18 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
   const tighten = tightenFor(state);
   // One multi-day fetch gives the same calendar-day peak the program view uses, so
   // the two screens always agree on today's numbers. The heatwave persona needs a
-  // longer horizon so it can spot a wave building over the next week or two.
+  // longer horizon so it can spot a wave building over the next week or two, plus a
+  // separate robust "normal" (median of a long recent window) to measure the anomaly
+  // against — fetched in parallel, and computed LIVE so it never freezes at a bad
+  // moment (a median is spike-robust, so recomputing it daily is safe).
   const daysToFetch =
     state.persona === "HEATWAVE_READY" ? HEATWAVE.prepareHorizonDays + HEATWAVE.minRunDays + 1 : 2;
-  const mdf = await fetchMultiDayForecast(state.current.lat, state.current.lon, daysToFetch, tighten);
+  const [mdf, heatwaveNormalC] = await Promise.all([
+    fetchMultiDayForecast(state.current.lat, state.current.lon, daysToFetch, tighten),
+    state.persona === "HEATWAVE_READY"
+      ? heatwaveNormalHeatIndexC(state.current.lat, state.current.lon).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const today = mdf.days[0];
   const window = pickUpcomingWindow(mdf, tighten);
   const todayGoodWindows = findUpcomingGoodWindows(mdf, tighten);
@@ -344,7 +359,7 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     overnight: overnight?.guidance ?? null,
     overnightLowFeelsLikeC: overnight?.lowFeelsLikeC ?? null,
     yesterdayTargetMinutes: state.history[D - 1]?.targetMinutes ?? null,
-    heatwave: computeHeatwave(mdf, state),
+    heatwave: computeHeatwave(mdf, state, heatwaveNormalC ?? originBaseline(state)),
     units: state.units,
   };
 }

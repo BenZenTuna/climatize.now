@@ -670,3 +670,39 @@ All numbers live in `constants.ts` (`HEATWAVE`, `HEATWAVE_PROTOCOL`, `PERSONA_PR
 labelled and tunable, and remain **pending clinician review (Q1)** — the sauna/hot-bath
 contraindications especially. 94 tests (+12 in `heatwave.test.ts`) + tsc + static export clean; the
 forecast→detection path verified live. Cold adaptation (Q6b) stays parked as a possible v2 domain.
+
+---
+
+## 2026-07-03 — Heatwave detection: a wave-robust reference (fixes mid-wave blindness)
+
+**D38a (refines D38) — the heatwave anomaly is measured against the MEDIAN of a long recent window
+(a robust "normal daily high"), computed LIVE — not against the frozen decay-weighted adaptation
+baseline.** Owner spotted the flaw: if a user opens the app *during* a wave, the recent-weather
+baseline (decay-weighted 21-day mean, weighted toward recent days, frozen at onboarding — D23) has
+already absorbed the hot days, so the anomaly shrinks and a genuine wave can read as "normal for
+here" → phase NONE while the person is standing in the heat. Root cause: that baseline is the right
+"what your body is adapted to" for the travel personas, but heatwave *detection* needs a "what's
+typical for this place/season" reference, and the two were conflated.
+
+Fix (Option 1, owner-chosen): new `heatwaveNormalHeatIndexC(lat, lon, pastDays=35)` in
+`open-meteo.ts` returns the **median** of the last 35 daily-peak heat indices (via a new shared
+`pastDailyPeakHeatIndicesC` helper; `recentOriginBaselineHeatIndexC`'s output is unchanged). A
+median barely moves for a spike that's a minority of the window, and the longer window makes it
+steadier still — so it stays anchored to normal while the person is inside the wave.
+`buildTodayView` fetches it in parallel with the forecast for the heatwave persona and passes it
+into `computeHeatwave` as the detection reference (falling back to the stored baseline if the fetch
+fails). It's computed **live each day**, which is safe *because* the median is spike-robust, and
+that also removes the "frozen at a bad moment" problem. In the no-wave case the median ≈ the old
+baseline, so normal behaviour is unchanged — only the contamination case is fixed. New pure export
+`median`. The travel personas' baseline path and the safety overlay are untouched. 97 tests (+3,
+including a decisive mid-wave scenario where the median still flags ONGOING while the decay-mean
+reads NONE) + tsc + static export clean; verified live (median lands 1.5–1.9°C below the decay-mean
+across Stockholm/Oslo/Seville, with no false positives).
+
+**Onboarding UX follow-up (same session):** the separate "Where is your body used to? (home / origin
+climate)" question + climate dropdown are **hidden entirely for the heatwave persona** — they're
+travel-oriented and confused users (owner flagged a screenshot). A heatwave user is a local, so the
+form now asks only "Which city are you in?" and shows one line ("we compare the incoming heat against
+what's normal for your city — no second location to enter"); submit forces the origin to the current
+city. This supersedes D38's "defaults origin to current when left blank" (the field no longer shows
+at all for this persona). The other personas' location form is unchanged.

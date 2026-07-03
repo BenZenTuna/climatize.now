@@ -78,12 +78,13 @@ export default function OnboardingForm() {
 
       let origin =
         originSel ?? (originText.trim() ? await geocode(originText).catch(() => null) : null);
-      const band = String(fd.get("originBand") ?? "").trim() || null;
+      let band = String(fd.get("originBand") ?? "").trim() || null;
 
-      // Heatwave persona: the user is a local adapting to a spike at home, so when they
-      // don't name a separate home, their baseline is THIS city's own recent climate.
-      if (!origin && !band && persona === "HEATWAVE_READY") {
+      // Heatwave persona is a local preparing at home, so there's no separate origin (the
+      // form hides those fields): the baseline is THIS city's own climate.
+      if (persona === "HEATWAVE_READY") {
         origin = { ...current };
+        band = null;
       }
 
       if (!origin && !band)
@@ -133,6 +134,8 @@ export default function OnboardingForm() {
     }
   }
 
+  const isHeatwave = selectedPersona === "HEATWAVE_READY";
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6">
       {/* Goal */}
@@ -167,12 +170,15 @@ export default function OnboardingForm() {
       {/* Locations */}
       <fieldset className={`flex flex-col gap-3 ${card}`}>
         <legend className={legend}>
-          <MapPin className="h-4 w-4 text-orange-500" /> Your locations
+          <MapPin className="h-4 w-4 text-orange-500" />{" "}
+          {isHeatwave ? "Your location" : "Your locations"}
         </legend>
 
-        <label className="text-sm font-medium text-slate-700">Where are you now?</label>
+        <label className="text-sm font-medium text-slate-700">
+          {isHeatwave ? "Which city are you in?" : "Where are you now?"}
+        </label>
         <PlaceInput
-          placeholder="City you're in now, e.g. Dubai"
+          placeholder={isHeatwave ? "Your city, e.g. Oslo" : "City you're in now, e.g. Dubai"}
           value={currentText}
           onChange={(v) => {
             setCurrentText(v);
@@ -188,43 +194,45 @@ export default function OnboardingForm() {
           Your browser reads the live weather here — your location never leaves your device.
         </p>
 
-        <label className="mt-2 text-sm font-medium text-slate-700">
-          Where is your body used to? (home / origin climate)
-        </label>
-        <PlaceInput
-          placeholder="Home city, e.g. London"
-          value={originText}
-          onChange={(v) => {
-            setOriginText(v);
-            setOriginSel(null);
-          }}
-          onSelect={(p) => {
-            setOriginText(p.label);
-            setOriginSel(p);
-          }}
-          selected={originSel}
-        />
-        <p className="text-xs text-slate-500">
-          We estimate what your body is used to from your home&apos;s recent weather (about the last
-          3 weeks, weighted toward the most recent days).
-        </p>
-        {selectedPersona === "HEATWAVE_READY" && (
+        {isHeatwave ? (
           <p className="rounded-lg bg-orange-50 px-2.5 py-2 text-xs text-orange-800">
-            You&apos;re preparing for heat at home, so you can leave this blank — we&apos;ll use your
-            current city&apos;s own recent climate as your baseline. Only set a different home if your
-            body is actually used to somewhere else.
+            That&apos;s all we need. You&apos;re preparing at home, so we compare the incoming heat
+            against what&apos;s normal for your city — there&apos;s no second location to enter.
           </p>
+        ) : (
+          <>
+            <label className="mt-2 text-sm font-medium text-slate-700">
+              Where is your body used to? (home / origin climate)
+            </label>
+            <PlaceInput
+              placeholder="Home city, e.g. London"
+              value={originText}
+              onChange={(v) => {
+                setOriginText(v);
+                setOriginSel(null);
+              }}
+              onSelect={(p) => {
+                setOriginText(p.label);
+                setOriginSel(p);
+              }}
+              selected={originSel}
+            />
+            <p className="text-xs text-slate-500">
+              We estimate what your body is used to from your home&apos;s recent weather (about the
+              last 3 weeks, weighted toward the most recent days).
+            </p>
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <span>or pick a climate:</span>
+              <select name="originBand" className={field + " max-w-xs"} defaultValue="">
+                <option value="">—</option>
+                <option value="COOL">Cool</option>
+                <option value="TEMPERATE">Temperate / mild</option>
+                <option value="WARM">Warm</option>
+                <option value="HOT_HUMID">Hot &amp; humid</option>
+              </select>
+            </div>
+          </>
         )}
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>or pick a climate:</span>
-          <select name="originBand" className={field + " max-w-xs"} defaultValue="">
-            <option value="">—</option>
-            <option value="COOL">Cool</option>
-            <option value="TEMPERATE">Temperate / mild</option>
-            <option value="WARM">Warm</option>
-            <option value="HOT_HUMID">Hot &amp; humid</option>
-          </select>
-        </div>
       </fieldset>
 
       {/* Preferences */}

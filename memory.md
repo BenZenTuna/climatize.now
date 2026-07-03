@@ -5,6 +5,22 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-03 — Fix: heatwave detection was blind mid-wave (owner-spotted) → median reference
+
+Owner asked how the tool measures the "used-to" baseline for the same city when you're *already* in
+a wave. Real flaw: heatwave detection used the decay-weighted recent-weather baseline (D23), which —
+if you open the app during a wave — has absorbed the hot days, so the anomaly shrinks and a genuine
+wave can read as **NONE** while you're standing in it. Fixed (Option 1, decisions **D38a**):
+detection now uses **`heatwaveNormalHeatIndexC`** — the **median** of the last 35 daily-peak heat
+indices (spike-robust), computed **live** and fetched in parallel in `buildTodayView`, passed into
+`computeHeatwave` as the reference. New shared `pastDailyPeakHeatIndicesC` helper + `median` export;
+`recentOriginBaselineHeatIndexC` output unchanged; travel personas + safety overlay untouched.
+97 tests (+3, incl. the mid-wave scenario: median flags ONGOING where the decay-mean misses) + tsc +
+static export clean; verified live (median 1.5–1.9°C below the decay-mean across Stockholm/Oslo/
+Seville, no false positives). **Not committed yet — owner runs /save.**
+
+---
+
 ## 2026-07-03 — BUILT: heatwave mode (`HEATWAVE_READY` persona) — direction (a) from the brainstorm
 
 Owner said "build the heatwave mode first," so I built it end-to-end (decisions **D38**). 94 tests
