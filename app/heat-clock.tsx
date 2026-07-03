@@ -38,6 +38,9 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   const now = Math.max(0, Math.min(n - 1, nowHour));
   const nx = bx(now), ny = by(feels[now]);
   const refs: [number, string][] = [[32, "#d97706"], [39, "#dc2626"]];
+  // Time axis every 3 hours (12am, 3am, … 9pm), with gridlines + ticks, so a point on
+  // the curve can be traced down to its hour at a glance.
+  const ticks = [0, 3, 6, 9, 12, 15, 18, 21];
 
   return (
     <section className={DC_CARD}>
@@ -61,6 +64,9 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
             </linearGradient>
           </defs>
 
+          {ticks.map((hh) => (
+            <line key={`g${hh}`} x1={bx(hh)} x2={bx(hh)} y1={pT} y2={base} stroke="#d6d3d1" strokeWidth={1} opacity={0.4} />
+          ))}
           {windows.map((w, i) => (
             <rect key={`w${i}`} x={bx(w[0])} y={pT} width={bx(w[1]) - bx(w[0])} height={base - pT} fill="#059669" opacity={0.1} rx={5} />
           ))}
@@ -80,14 +86,24 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
 
           <line x1={nx} x2={nx} y1={pT} y2={base} stroke="#1c1917" strokeWidth={1.5} strokeDasharray="4 4" opacity={0.45} />
           <circle cx={nx} cy={ny} r={6} fill="#ea580c" stroke="#fff" strokeWidth={3} />
-          <text x={Math.min(nx, W - 74)} y={pT - 6} fontFamily='"Space Mono", monospace' fontSize={12} fontWeight={700} fill="#1c1917">
-            {`NOW ${deg(feels[now])}`}
+          <text x={Math.min(nx, W - 118)} y={pT - 6} fontFamily='"Space Mono", monospace' fontSize={12} fontWeight={700} fill="#1c1917">
+            {`NOW ${hourLabel(now)} · ${deg(feels[now])}`}
           </text>
 
-          {[0, 6, 12, 18].map((hh) => (
-            <text key={`x${hh}`} x={bx(hh)} y={H - 8} textAnchor="middle" fontFamily='"Space Mono", monospace' fontSize={12} fill="#a8a29e">
-              {hourLabel(hh)}
-            </text>
+          {ticks.map((hh) => (
+            <g key={`x${hh}`}>
+              <line x1={bx(hh)} x2={bx(hh)} y1={base} y2={base + 5} stroke="#a8a29e" strokeWidth={1} opacity={0.55} />
+              <text
+                x={bx(hh)}
+                y={H - 8}
+                textAnchor={hh === 0 ? "start" : "middle"}
+                fontFamily='"Space Mono", monospace'
+                fontSize={12}
+                fill="#a8a29e"
+              >
+                {hourLabel(hh)}
+              </text>
+            </g>
           ))}
         </svg>
       </div>
