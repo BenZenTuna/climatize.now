@@ -5,7 +5,7 @@ import { HeatClock } from "@/app/heat-clock";
 import { ForecastStrip } from "@/app/forecast-strip";
 import { Sidebar } from "@/app/today/sidebar";
 import { ProgramCalendar } from "@/app/today/program-calendar";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT, OriginStrip } from "@/app/today/shared";
 import { Ring } from "@/app/adaptation-ring";
 import { DC_CARD, DC_MONO_HEAD, DC_MONO_SMALL } from "@/app/dc-styles";
 import {
@@ -184,6 +184,10 @@ export function DesktopToday({
               </Link>
             </div>
           </header>
+
+          {v.originInfo && (
+            <OriginStrip origin={v.originInfo} hereTempC={v.current.tempC} units={units} className="mt-4" />
+          )}
 
           {/* ── BENTO GRID ── */}
           <div className="mt-[22px] grid grid-cols-12 items-start gap-4">

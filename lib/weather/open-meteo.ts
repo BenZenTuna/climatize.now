@@ -111,6 +111,28 @@ export function skyKindFromWmo(code: number | undefined | null): SkyKind {
   return "SUN";
 }
 
+/**
+ * A single representative sky category for a whole day, from its hourly codes. Looks at
+ * the daylight hours (07–20) and calls the day "wet" when rain/snow/storm covers a
+ * meaningful share of them (so a genuinely rainy day shows rain, but one stray shower
+ * doesn't flip a sunny day); otherwise it reports the dominant dry sky.
+ */
+export function dominantDaySky(hours: HourPoint[]): SkyKind {
+  const day = hours.filter((h) => h.hour >= 7 && h.hour <= 20);
+  const pool = day.length ? day : hours;
+  if (pool.length === 0) return "SUN";
+  const counts: Record<SkyKind, number> = { SUN: 0, PARTLY: 0, CLOUD: 0, RAIN: 0, SNOW: 0, STORM: 0 };
+  for (const h of pool) counts[skyKindFromWmo(h.weatherCode)]++;
+  const wet = counts.RAIN + counts.SNOW + counts.STORM;
+  if (wet >= Math.max(2, Math.round(pool.length * 0.2))) {
+    if (counts.STORM > 0 && counts.STORM >= counts.RAIN && counts.STORM >= counts.SNOW) return "STORM";
+    return counts.SNOW > counts.RAIN ? "SNOW" : "RAIN";
+  }
+  if (counts.CLOUD >= counts.SUN && counts.CLOUD >= counts.PARTLY) return "CLOUD";
+  if (counts.SUN >= counts.PARTLY) return "SUN";
+  return "PARTLY";
+}
+
 export interface ForecastResult {
   timezone: string;
   now: HourPoint;
@@ -192,6 +214,35 @@ export async function fetchForecast(
   const hours = all.slice(startIdx, startIdx + 24);
 
   return { timezone: data.timezone, now, hours: hours.length ? hours : all.slice(0, 24) };
+}
+
+export interface CurrentConditions {
+  tempC: number;
+  apparentTempC: number;
+  humidityPct: number;
+}
+
+/** Fetch ONLY the current conditions for a coordinate (light — no hourly). Null on error. */
+export async function fetchCurrentConditions(
+  latitude: number,
+  longitude: number,
+): Promise<CurrentConditions | null> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    current: "temperature_2m,relative_humidity_2m,apparent_temperature",
+    timezone: "auto",
+  });
+  const res = await fetch(`${FORECAST_URL}?${params.toString()}`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  const cur = data?.current;
+  if (!cur || cur.temperature_2m == null) return null;
+  return {
+    tempC: cur.temperature_2m,
+    apparentTempC: cur.apparent_temperature ?? cur.temperature_2m,
+    humidityPct: cur.relative_humidity_2m ?? 0,
+  };
 }
 
 export interface DayForecast {

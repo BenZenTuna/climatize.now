@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
+import { SkyShapes } from "@/app/sky-icon";
 import type { HeatCurve } from "@/lib/client-program";
 import type { Units } from "@/lib/physiology/types";
 import type { SkyKind } from "@/lib/weather/open-meteo";
@@ -133,72 +134,11 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   );
 }
 
-const CLOUD_FILL = "#9ca3af";
-const SUN_FILL = "#f59e0b";
-
-/** A small forecast sky icon (sun / partly / cloud / rain / snow / storm) at (cx, cy). */
+/** The forecast sky icon, positioned at (cx, cy) inside the chart's SVG. */
 function SkyGlyph({ kind, cx, cy }: { kind: SkyKind; cx: number; cy: number }) {
-  const sun = (r: number, w: number) => (
-    <>
-      <circle r={r} fill={SUN_FILL} />
-      {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
-        const rad = (a * Math.PI) / 180;
-        return (
-          <line
-            key={a}
-            x1={Math.cos(rad) * (r + 1.5)}
-            y1={Math.sin(rad) * (r + 1.5)}
-            x2={Math.cos(rad) * (r + 3.6)}
-            y2={Math.sin(rad) * (r + 3.6)}
-            stroke={SUN_FILL}
-            strokeWidth={w}
-            strokeLinecap="round"
-          />
-        );
-      })}
-    </>
-  );
-  const cloud = (
-    <g fill={CLOUD_FILL}>
-      <circle cx={-3.4} cy={1} r={3.1} />
-      <circle cx={1} cy={-1.8} r={4} />
-      <circle cx={4.4} cy={1} r={2.9} />
-      <rect x={-6.4} y={1.4} width={12.4} height={3.9} rx={1.95} />
-    </g>
-  );
-
   return (
     <g transform={`translate(${cx} ${cy})`}>
-      {kind === "SUN" && sun(3.4, 1.3)}
-      {kind === "PARTLY" && (
-        <>
-          <g transform="translate(-2.5 -2.6)">{sun(2.2, 1)}</g>
-          <g transform="translate(2 2.2)">{cloud}</g>
-        </>
-      )}
-      {kind === "CLOUD" && cloud}
-      {kind === "RAIN" && (
-        <>
-          {cloud}
-          {[-3, 0.6, 4].map((x, i) => (
-            <line key={i} x1={x} y1={5.6} x2={x - 1.1} y2={8.6} stroke="#3b82f6" strokeWidth={1.4} strokeLinecap="round" />
-          ))}
-        </>
-      )}
-      {kind === "SNOW" && (
-        <>
-          {cloud}
-          {[-3, 0.6, 4].map((x, i) => (
-            <circle key={i} cx={x} cy={7} r={1} fill="#93c5fd" />
-          ))}
-        </>
-      )}
-      {kind === "STORM" && (
-        <>
-          {cloud}
-          <polygon points="0.8,4.5 -1.8,8 0,8 -1,10.6 2.6,6.4 0.6,6.4" fill={SUN_FILL} />
-        </>
-      )}
+      <SkyShapes kind={kind} />
     </g>
   );
 }

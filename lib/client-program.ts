@@ -5,10 +5,12 @@
 
 import {
   fetchMultiDayForecast,
+  fetchCurrentConditions,
   pickWindowAnchor,
   findGoodWindows,
   heatwaveNormalHeatIndexC,
   skyKindFromWmo,
+  dominantDaySky,
   ORIGIN_BAND_HEAT_INDEX_C,
 } from "./weather/open-meteo";
 import type { MultiDayForecast, SafestWindow, WindowDisplay, HourPoint, SkyKind } from "./weather/open-meteo";
@@ -237,7 +239,40 @@ export interface TodayView {
   overnightLowFeelsLikeC: number | null; // the coolest feels-like the night reaches
   yesterdayTargetMinutes: number | null;
   heatwave: HeatwaveTodayData | null; // set only for the HEATWAVE_READY persona
+  originInfo: OriginInfo | null; // the home/origin city + its live temperature (travel personas)
   units: Units;
+}
+
+/** The home/origin the user is adapting FROM — its live temperature vs. here. */
+export interface OriginInfo {
+  label: string;
+  nowTempC: number | null; // live current air temp at the origin (null if band-only)
+  nowFeelsLikeC: number | null;
+  baselineC: number; // the frozen "what your body is used to" baseline
+}
+
+/**
+ * The origin city's live conditions for the "coming from" strip. Only for a genuine
+ * different-location origin (fetches its current temperature); a band-only origin falls
+ * back to the typical baseline; same-as-here (e.g. the heatwave persona) → null.
+ */
+async function computeOriginInfo(state: AppState): Promise<OriginInfo | null> {
+  const o = state.origin;
+  const baselineC = originBaseline(state);
+  const sameAsHere = o.lat === state.current.lat && o.lon === state.current.lon;
+  if (o.lat != null && o.lon != null && !sameAsHere) {
+    const cur = await fetchCurrentConditions(o.lat, o.lon).catch(() => null);
+    return {
+      label: o.label,
+      nowTempC: cur?.tempC ?? null,
+      nowFeelsLikeC: cur?.apparentTempC ?? null,
+      baselineC,
+    };
+  }
+  if ((o.lat == null || o.lon == null) && o.band) {
+    return { label: o.label, nowTempC: null, nowFeelsLikeC: null, baselineC };
+  }
+  return null;
 }
 
 /**
@@ -328,11 +363,12 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
   // moment (a median is spike-robust, so recomputing it daily is safe).
   const daysToFetch =
     state.persona === "HEATWAVE_READY" ? HEATWAVE.prepareHorizonDays + HEATWAVE.minRunDays + 1 : 2;
-  const [mdf, heatwaveNormalC] = await Promise.all([
+  const [mdf, heatwaveNormalC, originInfo] = await Promise.all([
     fetchMultiDayForecast(state.current.lat, state.current.lon, daysToFetch, tighten),
     state.persona === "HEATWAVE_READY"
       ? heatwaveNormalHeatIndexC(state.current.lat, state.current.lon).catch(() => null)
       : Promise.resolve(null),
+    computeOriginInfo(state),
   ]);
   const today = mdf.days[0];
   const window = pickUpcomingWindow(mdf, tighten);
@@ -379,6 +415,7 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     overnightLowFeelsLikeC: overnight?.lowFeelsLikeC ?? null,
     yesterdayTargetMinutes: state.history[D - 1]?.targetMinutes ?? null,
     heatwave: computeHeatwave(mdf, state, heatwaveNormalC ?? originBaseline(state)),
+    originInfo,
     units: state.units,
   };
 }
@@ -421,6 +458,7 @@ export interface ForecastDay {
   maxFeelsC: number; // the day's peak feels-like
   outlook: Outlook; // window feasibility (GOOD/TOUGH/SHELTER)
   isToday: boolean;
+  sky: SkyKind; // representative daytime sky (for the per-day forecast icon)
 }
 
 export interface ProgramView {
@@ -584,6 +622,7 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
     maxFeelsC: fday.peak.heatIndexC,
     outlook: outlookFrom(evaluateEnvironment(fday.safeWindow.point.conditions, tighten).level),
     isToday: i === 0,
+    sky: dominantDaySky(fday.hours),
   }));
 
   return {

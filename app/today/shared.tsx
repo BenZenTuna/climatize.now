@@ -4,8 +4,9 @@
 
 import type { SafetyLevel, Units } from "@/lib/physiology/types";
 import type { OvernightGuidance, OvernightLevel } from "@/lib/physiology/overnight";
+import type { OriginInfo } from "@/lib/client-program";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
-import { Moon, Droplet } from "@/app/icons";
+import { Moon, Droplet, Home } from "@/app/icons";
 import { fmtTemp } from "@/lib/units";
 
 /** Safety verdict palette (Today Dashboard design) + the app's reviewed copy. */
@@ -117,6 +118,63 @@ export function RecognitionList({ title, items, head }: { title: string; items: 
           <li key={i}>{it}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * "Coming from" strip — the home/origin city and its LIVE current temperature, with a
+ * cooler/warmer-than-here comparison, so the adaptation gap reads at a glance. Falls
+ * back to the typical baseline for a band-only origin. Shared by both layouts.
+ */
+export function OriginStrip({
+  origin,
+  hereTempC,
+  units,
+  className = "",
+}: {
+  origin: OriginInfo;
+  hereTempC: number;
+  units: Units;
+  className?: string;
+}) {
+  const hasLive = origin.nowTempC != null;
+  const delta = hasLive ? Math.round(hereTempC) - Math.round(origin.nowTempC as number) : 0;
+  const cooler = delta > 0;
+  const showFeels =
+    origin.nowFeelsLikeC != null &&
+    Math.round(origin.nowFeelsLikeC) !== Math.round(origin.nowTempC as number);
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[14px] border border-[#f4ead9] bg-white/70 px-3.5 py-2.5 text-[13.5px] ${className}`}
+    >
+      <span className="inline-flex items-center gap-1.5 text-[#78716c]">
+        <Home className="h-4 w-4 text-orange-500" /> Coming from
+      </span>
+      <span className="font-bold text-stone-800">{origin.label}</span>
+      <span className="text-stone-300">·</span>
+      {hasLive ? (
+        <>
+          <span className="text-[#57534e]">
+            now <b className="text-stone-900">{fmtTemp(origin.nowTempC as number, units)}</b>
+            {showFeels && (
+              <span className="text-stone-400"> (feels {fmtTemp(origin.nowFeelsLikeC as number, units)})</span>
+            )}
+          </span>
+          {delta !== 0 && (
+            <span
+              className="rounded-full px-2 py-0.5 text-[11.5px] font-semibold"
+              style={cooler ? { background: "#e0f2fe", color: "#075985" } : { background: "#ffedd5", color: "#9a3412" }}
+            >
+              {Math.abs(delta)}° {cooler ? "cooler" : "warmer"} than here now
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="text-[#57534e]">
+          usually around <b className="text-stone-900">{fmtTemp(origin.baselineC, units)}</b> — what your body is used to
+        </span>
+      )}
     </div>
   );
 }

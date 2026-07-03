@@ -1,6 +1,7 @@
 "use client";
 
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
+import { SkyIcon, SKY_LABEL } from "@/app/sky-icon";
 import type { ForecastDay } from "@/lib/client-program";
 import type { Units } from "@/lib/physiology/types";
 
@@ -82,6 +83,7 @@ export function ForecastStrip({
                 >
                   {d.label}
                 </div>
+                <SkyIcon kind={d.sky} title={SKY_LABEL[d.sky]} className="h-[19px] w-[19px] shrink-0" />
                 <div className="h-2.5 flex-1 overflow-hidden rounded-[6px] bg-[#f3ece1]">
                   <div className="h-full rounded-[6px]" style={{ width: `${w}%`, background: `linear-gradient(90deg,${c}bb,${c})` }} />
                 </div>
@@ -114,6 +116,7 @@ export function ForecastStrip({
               >
                 {d.label}
               </div>
+              <SkyIcon kind={d.sky} title={SKY_LABEL[d.sky]} className="h-4 w-4" />
               <div className="flex h-[94px] w-full items-end">
                 <div
                   className="w-full rounded-[7px]"

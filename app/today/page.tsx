@@ -31,7 +31,7 @@ import { fmtTemp, fmtTempRange, PERSONA_LABEL } from "@/lib/units";
 import type { Units } from "@/lib/physiology/types";
 import { DesktopToday } from "@/app/today/desktop";
 import { HeatwaveToday } from "@/app/today/heatwave";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard, OriginStrip } from "@/app/today/shared";
 
 export default function TodayPage() {
   const router = useRouter();
@@ -269,6 +269,9 @@ export default function TodayPage() {
           <HeroStat label="Wind" value={windLabel(v.windKmh, units)} last />
         </div>
       </section>
+
+      {/* COMING FROM (origin city live temp) */}
+      {v.originInfo && <OriginStrip origin={v.originInfo} hereTempC={v.current.tempC} units={units} />}
 
       {/* ADAPTATION RING */}
       <AdaptationRing
