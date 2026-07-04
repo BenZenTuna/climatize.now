@@ -168,6 +168,67 @@ function pointFrom(
   };
 }
 
+/**
+ * True only when every heat-strain metric is a real number. Open-Meteo can return
+ * null/gaps for an hour (forecast edges, some locations), which flow through the
+ * heat math as NaN — and a NaN reading would silently bypass the safety gates
+ * (every `NaN >= threshold` is false → NORMAL). We drop such points on ingestion so
+ * only finite conditions ever reach the engine.
+ */
+function conditionsFinite(c: HeatConditions): boolean {
+  return (
+    Number.isFinite(c.tempC) &&
+    Number.isFinite(c.humidityPct) &&
+    Number.isFinite(c.heatIndexC) &&
+    Number.isFinite(c.wetBulbC) &&
+    Number.isFinite(c.wbgtC)
+  );
+}
+
+/** Map the hourly arrays to points, dropping any hour with a non-finite reading. */
+function finiteHourlyPoints(h: {
+  time?: string[];
+  temperature_2m?: number[];
+  relative_humidity_2m?: number[];
+  apparent_temperature?: number[];
+  shortwave_radiation?: number[];
+  weather_code?: number[];
+}): HourPoint[] {
+  const times: string[] = h?.time ?? [];
+  const out: HourPoint[] = [];
+  for (let i = 0; i < times.length; i++) {
+    const p = pointFrom(
+      times[i],
+      h.temperature_2m?.[i] as number,
+      h.relative_humidity_2m?.[i] as number,
+      h.apparent_temperature?.[i] as number,
+      h.shortwave_radiation?.[i],
+      h.weather_code?.[i],
+    );
+    if (conditionsFinite(p.conditions)) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * The current-conditions point, guarded against a non-finite "now" reading: fall
+ * back to the nearest valid upcoming hour so the safety verdict and hero are never
+ * computed from NaN. `all` must already be the finite-filtered hourly points.
+ */
+function resolveNow(cur: { time: string; temperature_2m: number; relative_humidity_2m: number; apparent_temperature: number; shortwave_radiation?: number }, all: HourPoint[]): HourPoint {
+  const now = pointFrom(
+    cur.time,
+    cur.temperature_2m,
+    cur.relative_humidity_2m,
+    cur.apparent_temperature,
+    cur.shortwave_radiation,
+  );
+  if (conditionsFinite(now.conditions)) return now;
+  const fallback = all.find((p) => p.time >= cur.time) ?? all[0];
+  if (!fallback) throw new Error("Weather data unavailable (no valid readings)");
+  return fallback;
+}
+
 /** Fetch live current + next-24h hourly conditions for a coordinate. */
 export async function fetchForecast(
   latitude: number,
@@ -185,27 +246,11 @@ export async function fetchForecast(
   if (!res.ok) throw new Error(`Forecast failed (${res.status})`);
   const data = await res.json();
 
-  const cur = data.current;
-  const now = pointFrom(
-    cur.time,
-    cur.temperature_2m,
-    cur.relative_humidity_2m,
-    cur.apparent_temperature,
-    cur.shortwave_radiation,
-  );
+  const all = finiteHourlyPoints(data.hourly);
+  if (all.length === 0) throw new Error("Weather data unavailable (no valid readings)");
 
-  const h = data.hourly;
-  const times: string[] = h.time;
-  const all: HourPoint[] = times.map((t, i) =>
-    pointFrom(
-      t,
-      h.temperature_2m[i],
-      h.relative_humidity_2m[i],
-      h.apparent_temperature[i],
-      h.shortwave_radiation?.[i],
-      h.weather_code?.[i],
-    ),
-  );
+  const cur = data.current;
+  const now = resolveNow(cur, all);
 
   const startIdx = Math.max(
     0,
@@ -237,11 +282,13 @@ export async function fetchCurrentConditions(
   if (!res.ok) return null;
   const data = await res.json();
   const cur = data?.current;
-  if (!cur || cur.temperature_2m == null) return null;
+  if (!cur || !Number.isFinite(cur.temperature_2m)) return null;
   return {
     tempC: cur.temperature_2m,
-    apparentTempC: cur.apparent_temperature ?? cur.temperature_2m,
-    humidityPct: cur.relative_humidity_2m ?? 0,
+    apparentTempC: Number.isFinite(cur.apparent_temperature)
+      ? cur.apparent_temperature
+      : cur.temperature_2m,
+    humidityPct: Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : 0,
   };
 }
 
@@ -284,27 +331,11 @@ export async function fetchMultiDayForecast(
   if (!res.ok) throw new Error(`Forecast failed (${res.status})`);
   const data = await res.json();
 
-  const cur = data.current;
-  const now = pointFrom(
-    cur.time,
-    cur.temperature_2m,
-    cur.relative_humidity_2m,
-    cur.apparent_temperature,
-    cur.shortwave_radiation,
-  );
+  const all = finiteHourlyPoints(data.hourly);
+  if (all.length === 0) throw new Error("Weather data unavailable (no valid readings)");
 
-  const h = data.hourly;
-  const times: string[] = h.time;
-  const all: HourPoint[] = times.map((t, i) =>
-    pointFrom(
-      t,
-      h.temperature_2m[i],
-      h.relative_humidity_2m[i],
-      h.apparent_temperature[i],
-      h.shortwave_radiation?.[i],
-      h.weather_code?.[i],
-    ),
-  );
+  const cur = data.current;
+  const now = resolveNow(cur, all);
 
   const byDate = new Map<string, HourPoint[]>();
   for (const p of all) {
@@ -326,7 +357,7 @@ export async function fetchMultiDayForecast(
   return {
     timezone: data.timezone,
     now,
-    nowWindKmh: Number(cur.wind_speed_10m ?? 0),
+    nowWindKmh: Number.isFinite(Number(cur.wind_speed_10m)) ? Number(cur.wind_speed_10m) : 0,
     days: forecastDays,
   };
 }

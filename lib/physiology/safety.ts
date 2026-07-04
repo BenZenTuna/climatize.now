@@ -71,6 +71,19 @@ export function evaluateEnvironment(
   c: HeatConditions,
   tightenC = 0,
 ): { level: SafetyLevel; reasons: string[]; summary: string } {
+  // Fail safe: never green-light unreadable conditions. If any strain metric is
+  // non-finite (a missing/gap weather reading produces NaN, and every `NaN >= gate`
+  // comparison is false — which would otherwise fall through to NORMAL), we cannot
+  // verify safety, so we withhold instead. Upstream (open-meteo.ts) also drops bad
+  // readings; this is the overlay's own guarantee that garbage input can't bypass it.
+  if (![c.heatIndexC, c.wetBulbC, c.wbgtC].every(Number.isFinite)) {
+    return {
+      level: "HARD_STOP",
+      reasons: ["weather readings unavailable — cannot verify heat safety"],
+      summary: "we couldn't read the current conditions, so we can't confirm it's safe to be active",
+    };
+  }
+
   const hardWet = HARD_STOP.wetBulbC - tightenC;
   const hardHi = HARD_STOP.heatIndexC - tightenC;
   const hardWbgt = HARD_STOP.wbgtC - tightenC;

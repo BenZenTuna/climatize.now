@@ -90,6 +90,21 @@ describe("environmental gates", () => {
     expect(evaluateEnvironment(c, 0).level).toBe("NORMAL");
     expect(evaluateEnvironment(c, 2).level).toBe("CAUTION"); // gate now 23°C
   });
+
+  // A missing weather reading flows through the heat math as NaN. Every `NaN >= gate`
+  // is false, so without a guard the function would fall through to NORMAL — silently
+  // green-lighting unreadable conditions. It must fail safe instead (never bypassable).
+  it("fails safe (HARD_STOP, never NORMAL) when a strain metric is NaN", () => {
+    expect(evaluateEnvironment(conditions({ heatIndexC: NaN })).level).toBe("HARD_STOP");
+    expect(evaluateEnvironment(conditions({ wetBulbC: NaN })).level).toBe("HARD_STOP");
+    expect(evaluateEnvironment(conditions({ wbgtC: NaN })).level).toBe("HARD_STOP");
+  });
+  it("fails safe when deriveConditions is fed a missing (NaN) temperature", () => {
+    const c = deriveConditions({ tempC: NaN, humidityPct: 50 });
+    expect(evaluateEnvironment(c).level).toBe("HARD_STOP");
+    // and the combined assessment carries it through, not a false all-clear
+    expect(assessSafety(c, noScreening).level).toBe("HARD_STOP");
+  });
 });
 
 describe("assessSafety (combined)", () => {

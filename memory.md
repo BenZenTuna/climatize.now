@@ -5,6 +5,36 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-04 — Security/robustness review + FIX: safety overlay no longer fails OPEN on bad weather data
+
+Owner asked for a platform review + security check. Ran tests (115) / tsc / audit and read the
+engine, safety overlay, weather layer, store, stats, layout, sw. **The app's security posture is
+genuinely strong** (no server, no `dangerouslySetInnerHTML`/`eval`, localStorage parse is
+try/catch-guarded, external fetch only to Open-Meteo + GoatCounter-with-token). Findings reported:
+(1) a safety-critical **fail-open bug**, (2) no CSP/security headers (host-level — no `_headers`/
+`netlify.toml`/`vercel.json`), (3) GoatCounter script loaded with **no SRI** (supply-chain), (4)
+`postcss <8.5.10` moderate audit (build-time transitive), (5) unvalidated `Number(lat/lon)` in
+geocode. **Owner asked to fix #1 only** (the safety layer). Done (decisions **D40**). 117 tests
+(+2) + tsc + static build all clean. **Not committed — owner runs /save.**
+
+- **The bug.** `evaluateEnvironment` (`safety.ts`) gates on `c.wetBulbC >= …` etc. Open-Meteo can
+  return `null` for an hourly reading (forecast edges / some locations) → `deriveConditions` makes
+  `NaN` → every `NaN >= gate` is **false** → the function fell through to **NORMAL** ("all clear").
+  That silently bypasses the overlay CLAUDE.md marks non-negotiable (it must fail *safe*). Also
+  `fetchForecast`/`fetchMultiDayForecast` read `data.current.temperature_2m` with no guard (unlike
+  `fetchCurrentConditions`), so a NaN "now" would show "feels like NaN°C" and read as safe.
+- **Fix — two layers.** (Layer 1, ingestion, `open-meteo.ts`) new `conditionsFinite()` +
+  `finiteHourlyPoints()` **drop any hour with a non-finite reading** before window-picking/peak/curve
+  ever see it; new `resolveNow()` falls back to the nearest valid upcoming hour and **throws**
+  ("Weather data unavailable") only when the whole response is garbage (surfaces the Today page's
+  existing error state, not a fabricated verdict); also hardened `nowWindKmh` and tightened
+  `fetchCurrentConditions` to `Number.isFinite`. (Layer 2, the overlay's own guarantee, `safety.ts`)
+  `evaluateEnvironment` now returns **HARD_STOP** (never NORMAL) when any of heatIndex/wetBulb/WBGT is
+  non-finite, with an honest "we couldn't read the conditions" summary — so garbage input can't bypass
+  it regardless of caller. 2 regression tests in `safety.test.ts`.
+- **Still owner's (reported, not actioned):** #2 CSP/security-headers file for the host, #3 SRI-pin
+  the GoatCounter script, #4 `pnpm` bump postcss, #5 validate geocode coords. Offered to do any/all.
+
 ## 2026-07-04 — Realistic cool/cold-destination guidance + honest windows + humidity fact card
 
 Owner asked to test the platform with similar / hotter / **colder-than-adapted** test cities and fix

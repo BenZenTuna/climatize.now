@@ -768,3 +768,42 @@ stand-down, rest pre-existing) + tsc + static export all clean; the before/after
 running the engine against the six test cities (cold/mild → honest stand-down + comfortable-all-day;
 hot-dry → DRY not "humid"; hot-humid → OPPRESSIVE; warm-similar → unchanged narrowed windows). **Not
 committed — owner runs /save.**
+
+---
+
+## 2026-07-04 — Safety overlay hardened to fail SAFE on unreadable weather data
+
+**D40 — The safety overlay must never green-light conditions it cannot read; a missing weather
+value now fails to HARD_STOP, not NORMAL.** Found during an owner-requested security/robustness
+review. Root cause: `evaluateEnvironment` (`safety.ts`) decides via `c.wetBulbC >= gate` (and heat
+index / WBGT). Open-Meteo can return `null` for an hourly reading (forecast edges, some locations);
+`deriveConditions` turns that into `NaN`, and since **every `NaN >= x` is `false`**, all the hard-stop
+AND caution gates were skipped and the function fell through to its final `return NORMAL` — silently
+reporting "all clear" for conditions it actually couldn't evaluate. That directly violates the
+non-negotiable that the overlay can never be bypassed (it's supposed to fail *safe*). The same
+unguarded `NaN` also reached the gap math and the hero ("feels like NaN°C"), because
+`fetchForecast`/`fetchMultiDayForecast` read `data.current.temperature_2m` with no finite check
+(unlike `fetchCurrentConditions`, which guarded `== null` but not `NaN`).
+
+Fix is defence-in-depth, two layers, no threshold changes:
+- **Ingestion (`open-meteo.ts`) keeps NaN out of the engine.** New `conditionsFinite()` +
+  `finiteHourlyPoints()` drop any hour whose derived conditions aren't all finite *before* they feed
+  day-grouping, peak, window-picking, or the heat curve. New `resolveNow()` builds the current point
+  and, if it's non-finite, falls back to the nearest valid upcoming hour; it **throws** ("Weather data
+  unavailable") only when the entire response has no usable readings — which surfaces the Today page's
+  existing error state rather than a fabricated safety verdict. `nowWindKmh` and `fetchCurrentConditions`
+  were also switched to `Number.isFinite` guards.
+- **The overlay guarantees it for itself (`safety.ts`).** `evaluateEnvironment` now, as its first
+  step, returns `HARD_STOP` (never `NORMAL`) when any of heat-index / wet-bulb / WBGT is non-finite,
+  with an honest summary ("we couldn't read the current conditions, so we can't confirm it's safe").
+  This holds regardless of caller, so no future code path can reintroduce the bypass. `HARD_STOP`
+  (not `CAUTION`) is the correct fail-safe: unknown conditions must withhold activity, not permit a
+  capped session. Because the ingestion layer means the engine won't actually receive `NaN` in normal
+  operation, the slightly heat-framed hard-stop copy is essentially unreachable; the branch exists to
+  guarantee the invariant.
+
+Scope: the safety overlay's fail-safe guard + weather-ingestion guards + 2 regression tests
+(`safety.test.ts`). No thresholds, tiers, doses, personas, or window logic changed. 117 tests (+2) +
+tsc + static export clean. Other review findings (host CSP/security headers; SRI-pinning the
+GoatCounter script; a `postcss` audit bump; validating geocode coordinates) were reported to the owner
+and left for a decision. **Not committed — owner runs /save.**
