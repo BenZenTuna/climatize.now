@@ -19,6 +19,7 @@ import { generateDayPlan } from "./physiology/plan-engine";
 import { assessScreening, evaluateEnvironment } from "./physiology/safety";
 import { restOfDayGuidance, type RestOfDayGuidance } from "./physiology/recovery";
 import { overnightRecoveryGuidance, type OvernightGuidance } from "./physiology/overnight";
+import { humidityFact, type HumidityFact } from "./physiology/humidity";
 import {
   detectHeatwave,
   isHeatwaveDay,
@@ -232,6 +233,8 @@ export interface TodayView {
   heatCurve: HeatCurve; // today's hour-by-hour feels-like curve
   windowConditions: HeatConditions;
   peakFeelsLikeC: number; // the day's hottest heat index
+  timingMatters: boolean; // false when the whole day is comfortable → "go whenever"
+  humidity: HumidityFact; // plain-language read of the current humidity
   nowSafetyLevel: SafetyLevel; // how dangerous it is RIGHT NOW (vs the safe window)
   restOfDay: RestOfDayGuidance; // how to spend the rest of today (with/without AC)
   restOfDayPeakFeelsLikeC: number; // peak feels-like over the hours still ahead
@@ -312,7 +315,7 @@ function computeHeatwave(
  * recommended cool-window spans and the current hour — for the heat-curve chart.
  * Any gaps are filled forward/back so the line stays continuous.
  */
-function buildHeatCurve(mdf: MultiDayForecast, tighten: number): HeatCurve {
+function buildHeatCurve(mdf: MultiDayForecast, tighten: number, timingMatters: boolean): HeatCurve {
   const today = mdf.days[0];
   const raw = new Array<number | null>(24).fill(null);
   for (const p of today.hours) {
@@ -347,9 +350,11 @@ function buildHeatCurve(mdf: MultiDayForecast, tighten: number): HeatCurve {
   }
   const sky = rawCode.map((c) => skyKindFromWmo(c));
 
-  const windows = findGoodWindows(today.hours, tighten).map(
-    (w) => [w.startHour, w.endHour] as [number, number],
-  );
+  // On a comfortable day every hour is fine, so shading "cool windows" is just noise —
+  // drop them so the chart doesn't imply hours to avoid that don't exist.
+  const windows = timingMatters
+    ? findGoodWindows(today.hours, tighten).map((w) => [w.startHour, w.endHour] as [number, number])
+    : [];
   return { feelsC, windows, nowHour: mdf.now.hour, sky };
 }
 
@@ -373,13 +378,23 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
   const today = mdf.days[0];
   const window = pickUpcomingWindow(mdf, tighten);
   const todayGoodWindows = findUpcomingGoodWindows(mdf, tighten);
-  const heatCurve = buildHeatCurve(mdf, tighten);
-  const restOfDay = computeRestOfDay(mdf);
-  const overnight = computeOvernight(mdf);
 
   // The day's PEAK heat is the real adaptation challenge (the gap); exposure is
-  // still timed to the cool window above.
+  // still timed to the cool window above. When that peak stays below the heat floor
+  // the whole day is comfortable, so timing doesn't matter — surface that instead of
+  // fixed "morning/evening" windows that don't discriminate.
   const dayPeakHeatIndexC = today.peak.heatIndexC;
+  const timingMatters = dayPeakHeatIndexC >= HEAT_INDEX_BANDS_C.CAUTION;
+
+  const heatCurve = buildHeatCurve(mdf, tighten, timingMatters);
+  const restOfDay = computeRestOfDay(mdf);
+  const overnight = computeOvernight(mdf);
+  const humidity = humidityFact({
+    humidityPct: mdf.now.conditions.humidityPct,
+    airTempC: mdf.now.conditions.tempC,
+    wetBulbC: mdf.now.conditions.wetBulbC,
+    heatIndexC: mdf.now.conditions.heatIndexC,
+  });
 
   const D = currentProgramDay(state);
   const prior = adaptationAfter(state, Math.max(0, D - 1));
@@ -408,6 +423,8 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     heatCurve,
     windowConditions: window.point.conditions,
     peakFeelsLikeC: dayPeakHeatIndexC,
+    timingMatters,
+    humidity,
     nowSafetyLevel: evaluateEnvironment(mdf.now.conditions, tighten).level,
     restOfDay: restOfDay.guidance,
     restOfDayPeakFeelsLikeC: restOfDay.peakFeelsLikeC,

@@ -9,7 +9,7 @@ import {
   scoreFeedback,
   updateAdaptationDays,
 } from "./acclimatization";
-import { RECOGNITION, DISCLAIMER } from "./constants";
+import { RECOGNITION, DISCLAIMER, HEAT_STIMULUS_FLOOR_C } from "./constants";
 import type {
   Persona,
   Intensity,
@@ -92,10 +92,8 @@ function windowShortLabel(window: string): string {
 export function generateDayPlan(input: PlanInput): DayPlanResult {
   const { persona, conditions, screening, originBaselineHeatIndexC } = input;
 
-  const gapC = heatGapC(
-    input.currentHeatIndexForGapC ?? conditions.heatIndexC,
-    originBaselineHeatIndexC,
-  );
+  const dayPeakHeatIndexC = input.currentHeatIndexForGapC ?? conditions.heatIndexC;
+  const gapC = heatGapC(dayPeakHeatIndexC, originBaselineHeatIndexC);
   const safety = assessSafety(conditions, screening);
 
   const score = input.yesterday ? scoreFeedback(input.yesterday) : null;
@@ -112,6 +110,13 @@ export function generateDayPlan(input: PlanInput): DayPlanResult {
   // --- Hard environmental stop: overrides everything ---
   if (safety.level === "HARD_STOP") {
     return hardStopPlan(input, safety, gapC, adaptationDays, adjustment, window);
+  }
+
+  // --- Not enough heat to train: stand the heat programme down honestly rather than
+  // prescribe a sweat-in-the-heat session there's no heat for (e.g. a hot-adapted
+  // traveller who's moved somewhere cool, or a mild day at home). ---
+  if (dayPeakHeatIndexC < HEAT_STIMULUS_FLOOR_C) {
+    return standDownPlan(input, safety, gapC, dayPeakHeatIndexC, adaptationDays, adjustment, window);
   }
 
   // --- Otherwise, build from the ramp, then apply caps ---
@@ -223,6 +228,71 @@ function hardStopPlan(
     rationale:
       "The heat-strain numbers are above the safe ceiling, so no amount of goal or progress justifies exposure today. " +
       "The plan is to shelter, cool, and hydrate, and pick the program back up when conditions ease.",
+    adjustmentFromYesterday: adjustment,
+    disclaimer: DISCLAIMER,
+    gapC,
+    adaptationDays,
+  };
+}
+
+/**
+ * "Nothing to adapt to today" — the day isn't hot enough for a heat-acclimatization
+ * stimulus, so the heat programme stands down instead of faking a session. The wording
+ * branches on WHY: a negative gap means the place is genuinely cooler than the body is
+ * used to (heat tolerance will gently fade — normal), while a small positive gap just
+ * means a mild day. Deliberately gives no cold-exposure advice (a separate, parked
+ * domain); it only declines to prescribe heat that isn't there.
+ */
+function standDownPlan(
+  input: PlanInput,
+  safety: ReturnType<typeof assessSafety>,
+  gapC: number,
+  dayPeakHeatIndexC: number,
+  adaptationDays: number,
+  adjustment: Adjustment | null,
+  window: string,
+): DayPlanResult {
+  const colder = gapC < 0;
+  const peak = Math.round(dayPeakHeatIndexC);
+  const baseline = Math.round(input.originBaselineHeatIndexC);
+
+  const headline = colder
+    ? "It's cooler than your body is used to — no heat training needed today."
+    : "Not enough heat to train today — enjoy the mild weather.";
+
+  const rationale = colder
+    ? `Today only reaches about ${peak}°C — cooler than the ~${baseline}°C your body is used to, so there's no heat to adapt to right now. Heat tolerance fades gently over a couple of weeks without heat, which is normal; we'll pick the ramp back up when you reach warmer days.`
+    : `It only reaches about ${peak}°C today — below the level where heat training does much. Nothing to force: enjoy it, stay generally active, and we'll resume the ramp on the next genuinely hot day.`;
+
+  const steps = [
+    "No heat session today — there isn't enough heat to build tolerance.",
+    "Stay active for your general fitness if you like — just don't go seeking heat.",
+    "Keep hydrating and eating normally.",
+    colder
+      ? "Heading somewhere hot next? Expect to ease back in — a couple of cool weeks softens heat tolerance."
+      : "We'll bring your heat ramp back automatically once the weather turns genuinely hot.",
+  ];
+
+  const cautions: string[] = [];
+  if (safety.screeningReasons.length > 0) {
+    cautions.push(
+      `You flagged: ${safety.screeningReasons.join("; ")}. Still worth easing into heat gradually when it returns.`,
+    );
+  }
+
+  return {
+    safetyLevel: safety.level,
+    riskTier: safety.riskTier,
+    exposureMinutesTarget: 0,
+    intensity: "REST",
+    timeWindow: window,
+    headline,
+    steps,
+    hydration:
+      "Drink to thirst through the day — pale-yellow urine is the target. Nothing special needed in weather this mild.",
+    cautions,
+    recognition: RECOGNITION,
+    rationale,
     adjustmentFromYesterday: adjustment,
     disclaimer: DISCLAIMER,
     gapC,

@@ -31,7 +31,7 @@ import { fmtTemp, fmtTempRange, PERSONA_LABEL } from "@/lib/units";
 import type { Units } from "@/lib/physiology/types";
 import { DesktopToday } from "@/app/today/desktop";
 import { HeatwaveToday } from "@/app/today/heatwave";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard, OriginStrip } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard, OriginStrip, HumidityCard } from "@/app/today/shared";
 
 export default function TodayPage() {
   const router = useRouter();
@@ -273,6 +273,9 @@ export default function TodayPage() {
       {/* COMING FROM (origin city live temp) */}
       {v.originInfo && <OriginStrip origin={v.originInfo} hereTempC={v.current.tempC} units={units} />}
 
+      {/* HUMIDITY (its own fact) */}
+      <HumidityCard fact={v.humidity} />
+
       {/* ADAPTATION RING */}
       <AdaptationRing
         pct={p.adaptationPct}
@@ -292,9 +295,11 @@ export default function TodayPage() {
           </span>
           <span className="text-[16px] font-bold text-stone-900">{safety.label}</span>
         </div>
-        <p className="mt-[7px] text-[13.5px] leading-[1.5] text-[#57534e]">{safety.sub}</p>
+        <p className="mt-[7px] text-[13.5px] leading-[1.5] text-[#57534e]">
+          {v.timingMatters ? safety.sub : "It's comfortable out today — no dangerously hot hours to plan around."}
+        </p>
 
-        {plan.exposureMinutesTarget > 0 && v.goodWindows.length > 0 && (
+        {v.timingMatters && plan.exposureMinutesTarget > 0 && v.goodWindows.length > 0 && (
           <div className="mt-3 rounded-[14px] border border-white/90 bg-white/70 px-3 py-[11px]">
             <div className="font-mono text-[9.5px] uppercase tracking-[.13em] text-[#78716c]">Cooler windows to be active</div>
             <div className="mt-[9px] flex flex-col gap-[9px]">
@@ -314,6 +319,17 @@ export default function TodayPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {!v.timingMatters && (
+          <div className="mt-3 flex items-center gap-2.5 rounded-[14px] border border-white/90 bg-white/70 px-3 py-[11px]">
+            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full" style={{ background: safety.chipBg, color: safety.chipInk }}>
+              <Sun className="h-[17px] w-[17px]" />
+            </span>
+            <div className="text-[13.5px] font-semibold text-stone-800">
+              Comfortable all day — head out whenever suits you.
             </div>
           </div>
         )}

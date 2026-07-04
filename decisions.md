@@ -706,3 +706,65 @@ form now asks only "Which city are you in?" and shows one line ("we compare the 
 what's normal for your city — no second location to enter"); submit forces the origin to the current
 city. This supersedes D38's "defaults origin to current when left blank" (the field no longer shows
 at all for this persona). The other personas' location form is unchanged.
+
+---
+
+## 2026-07-04 — Realistic guidance for cool/cold destinations + humidity as its own fact
+
+**D39 — Three fixes after functional testing across similar / hotter / COLDER "test cities": (1) the
+heat programme now STANDS DOWN honestly when there isn't enough heat to train, (2) the "window to be
+outside" collapses on comfortable days instead of showing mechanical spans, and (3) humidity gets its
+own plain-language facts card.** Owner asked to test the platform with different-climate trips and
+found the colder-destination guidance nonsensical and the windows robotic; verified by running the
+real engine against six synthetic cities.
+
+*What the testing showed (root causes).* For a hot-adapted body sent somewhere cool — e.g. Dubai
+(baseline 34°C) → Bergen (peak feels ~12°C) — `gapPenalty()` clamps the negative gap to 0
+(`acclimatization.ts`), so the ramp handed out a near-full heat dose; the headline said "build heat
+tolerance", the steps said "warm enough to start sweating", and `buildRationale`'s lowest branch said
+"the heat here is close to what your body is used to" — all physically impossible in a 12°C city, and
+on day ~5 it even ramped UP to "64 min of light–moderate activity in the heat". Separately,
+`coolBlock`'s comfort floor (`HEAT_INDEX_BANDS_C.CAUTION`) means every hour of a mild/cold day
+qualifies, so the window ballooned to the full "5–11am / 5–10pm" every time (the owner's "mechanic
+recommended window"). And humidity — the single most important variable in the app — was only a bare
+hero stat with no interpretation.
+
+*(1) Stand-down state (the one change that touches the tested plan engine).* New constant
+`HEAT_STIMULUS_FLOOR_C = HEAT_INDEX_BANDS_C.CAUTION` (26.7°C / 80°F). When the day's PEAK feels-like is
+below it and it's not a hard-stop, `generateDayPlan` returns a `standDownPlan` (0 heat-minutes, REST)
+instead of a ramp dose, with copy that branches on WHY: a negative gap → "it's cooler than your body
+is used to — heat tolerance fades gently over ~2 weeks without heat, which is normal; we'll resume on
+warmer days"; a small positive gap → "not enough heat to train today". It deliberately gives NO
+cold-exposure advice — that's the parked separate domain (Q6b) — it only declines to fake a heat
+session when there's no heat. **Owner chose this "stand down honestly" behaviour** (over a gentle-
+optional-session or colder-only trigger) knowing it also changes ordinary mild days (below the floor)
+at home, not just cold trips. The floor is tunable and joins the other thresholds pending clinician
+review (Q1). The safety overlay is untouched (it only ever ADDS restriction; a mild day stays NORMAL).
+The existing `plan-engine` test's 24°C "mild" default was below the new floor (so it now correctly
+stands down); the default was moved to a genuinely trainable 30°C `warmNormal`, and 3 stand-down tests
+were added.
+
+*(2) `timingMatters` — realistic windows.* `buildTodayView` now sets `timingMatters =
+dayPeakHeatIndexC >= HEAT_INDEX_BANDS_C.CAUTION` on `TodayView`. When false (the whole day is
+comfortable), the Today card and desktop show "Comfortable all day — head out whenever suits you"
+instead of the two fixed morning/evening rows, the heat-curve stops shading "cool windows" (it drops
+them in `buildHeatCurve`), and the NORMAL safety sub-text is reworded. Genuinely warm/hot days keep the
+narrowed windows they already produce correctly. The program-list summary for a 0-minute NON-hard-stop
+day now reads "No heat needed — too cool" rather than the misleading "Rest / shelter". Pure display +
+one boolean; no threshold or safety change.
+
+*(3) Humidity as its own fact.* New pure module `lib/physiology/humidity.ts` (`humidityFact`, mirroring
+`recovery.ts`/`overnight.ts`) turns live RH + wet-bulb into a plain-language "what this means for your
+body" fact in four levels — DRY / COMFORTABLE / HUMID / OPPRESSIVE — added to `TodayView` and rendered
+as a shared `HumidityCard` (mobile) / inline block (desktop). **Bucket ordering matters and caught a
+real bug:** wet-bulb climbs in hot-DRY air too, so keying "oppressive" on wet-bulb alone mislabelled
+44°C/20% RH (Dubai-dry) as "Very humid". Fixed by checking DRY (RH < 30) FIRST, then requiring BOTH
+high RH (≥ 60) AND a dangerous wet-bulb (≥ `WET_BULB_C.CAUTION`, 25°C) for OPPRESSIVE; the humid tiers
+are also gated on it actually being warm (heat index ≥ Caution) so a cold, damp 12°C day isn't called
+"humid". Regression test added (`fact(44, 20)` → DRY).
+
+Scope: additive pure modules + one plan-engine branch + display. 115 tests (+18: 7 humidity, 3
+stand-down, rest pre-existing) + tsc + static export all clean; the before/after behaviour verified by
+running the engine against the six test cities (cold/mild → honest stand-down + comfortable-all-day;
+hot-dry → DRY not "humid"; hot-humid → OPPRESSIVE; warm-similar → unchanged narrowed windows). **Not
+committed — owner runs /save.**

@@ -5,7 +5,7 @@ import { HeatClock } from "@/app/heat-clock";
 import { ForecastStrip } from "@/app/forecast-strip";
 import { Sidebar } from "@/app/today/sidebar";
 import { ProgramCalendar } from "@/app/today/program-calendar";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT, OriginStrip } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT, OriginStrip, HUMIDITY_STYLE } from "@/app/today/shared";
 import { Ring } from "@/app/adaptation-ring";
 import { DC_CARD, DC_MONO_HEAD, DC_MONO_SMALL } from "@/app/dc-styles";
 import {
@@ -92,6 +92,7 @@ export function DesktopToday({
 
   const overnight = v.overnight;
   const nightC = overnight ? NIGHT[overnight.level] : null;
+  const humidStyle = HUMIDITY_STYLE[v.humidity.level];
 
   // Stats row injected into HeatClock header
   const heatStatsRow = (
@@ -213,8 +214,14 @@ export function DesktopToday({
                     <path d="m9 12 2 2 4-4" />
                   </svg>
                   <div>
-                    <span className="text-[15px] font-bold text-stone-900">Good to go — gently.</span>
-                    <span className="text-[13.5px] text-[#57534e]"> Your exercise window is in the safe range. Keep it light and stop if you feel unwell.</span>
+                    <span className="text-[15px] font-bold text-stone-900">
+                      {v.timingMatters ? "Good to go — gently." : "Comfortable out today."}
+                    </span>
+                    <span className="text-[13.5px] text-[#57534e]">
+                      {v.timingMatters
+                        ? " Your exercise window is in the safe range. Keep it light and stop if you feel unwell."
+                        : " It's cooler than a heat-training day needs — nothing to plan around, head out whenever."}
+                    </span>
                   </div>
                 </div>
               )}
@@ -296,8 +303,27 @@ export function DesktopToday({
             <section className={`col-span-5 ${DC_CARD}`}>
               <span className={DC_MONO_HEAD}>Your day &amp; night</span>
 
+              {/* Humidity fact */}
+              <div
+                className="mt-3 rounded-[14px] px-3 py-2.5"
+                style={{ border: `1px solid ${humidStyle.chipBg}`, background: `${humidStyle.chipBg}55` }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
+                    <Droplet className="h-3.5 w-3.5 text-[#0ea5e9]" /> Humidity
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: humidStyle.chipBg, color: humidStyle.chipInk }}>
+                      {v.humidity.label}
+                    </span>
+                    <span className="text-[13px] font-bold" style={{ color: humidStyle.accent }}>{v.humidity.rhPct}%</span>
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#57534e]">{v.humidity.detail}</p>
+              </div>
+
               {/* Cool windows */}
-              {v.goodWindows.length > 0 && (
+              {v.timingMatters && v.goodWindows.length > 0 && (
                 <div className="mt-3 flex flex-col gap-[11px]">
                   {v.goodWindows.map((w) => {
                     const isSession = w.period === sessionPeriod && plan.exposureMinutesTarget > 0;
@@ -329,6 +355,18 @@ export function DesktopToday({
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Comfortable all day — no windows to plan around */}
+              {!v.timingMatters && (
+                <div className="mt-3 flex items-center gap-2.5 rounded-[14px] border border-[#d1fae5] bg-[#ecfdf5] px-3 py-[9px]">
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#d1fae5] text-[#047857]">
+                    <Sun className="h-4 w-4" />
+                  </span>
+                  <div className="text-[13px] font-semibold text-stone-800">
+                    Comfortable all day — head out whenever suits you.
+                  </div>
                 </div>
               )}
 

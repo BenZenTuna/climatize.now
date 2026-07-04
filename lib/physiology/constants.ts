@@ -98,6 +98,18 @@ export const OVERNIGHT_C = {
 // .CAUTION) keeps the window from being needlessly tight.
 export const WINDOW_COMFORT_BAND_C = 3;
 
+// Below this day-peak "feels-like" (heat index, °C) there simply isn't enough heat to
+// drive a heat-acclimatization stimulus (which needs a genuinely raised core
+// temperature). So instead of prescribing a heat session it can't deliver — telling
+// someone to "sweat in the heat" in a 12°C city, or ramping a heat programme UP when
+// a hot-adapted traveller moves somewhere cool — the engine STANDS THE HEAT PROGRAMME
+// DOWN for the day and says so honestly. It is deliberately the NWS "Caution" line
+// (26.7°C / 80°F): below it there's no heat-illness-relevant load to train against.
+// NOTE: this is NOT cold adaptation — that's a separate, parked domain (open-questions
+// Q6b). It only declines to fake a heat session when there's no heat. Tunable; pending
+// the same clinician review as the other thresholds (Q1).
+export const HEAT_STIMULUS_FLOOR_C = HEAT_INDEX_BANDS_C.CAUTION; // 26.7°C / 80°F
+
 // ---------------------------------------------------------------------------
 // Adaptation program parameters.
 // Heat acclimatization: ~7–14 days, most gains in week one; the daily stimulus is

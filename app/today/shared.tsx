@@ -4,6 +4,7 @@
 
 import type { SafetyLevel, Units } from "@/lib/physiology/types";
 import type { OvernightGuidance, OvernightLevel } from "@/lib/physiology/overnight";
+import type { HumidityFact, HumidityLevel } from "@/lib/physiology/humidity";
 import type { OriginInfo } from "@/lib/client-program";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
 import { Moon, Droplet, Home } from "@/app/icons";
@@ -105,6 +106,46 @@ export function OvernightCard({
       <p className="mt-2 text-[13px] font-medium text-[#44403c]">{overnight.title}</p>
       <p className="mt-1 text-[13px] leading-relaxed text-[#57534e]">{overnight.advice}</p>
       <p className="mt-2.5 text-[12px] italic text-[#a8a29e]">{overnight.note}</p>
+    </section>
+  );
+}
+
+/** Humidity-fact palette, keyed to how humidity is affecting the body right now. */
+export const HUMIDITY_STYLE: Record<HumidityLevel, { accent: string; chipBg: string; chipInk: string }> = {
+  DRY: { accent: "#d97706", chipBg: "#fef3c7", chipInk: "#92400e" },
+  COMFORTABLE: { accent: "#059669", chipBg: "#d1fae5", chipInk: "#047857" },
+  HUMID: { accent: "#ea580c", chipBg: "#ffedd5", chipInk: "#9a3412" },
+  OPPRESSIVE: { accent: "#dc2626", chipBg: "#fee2e2", chipInk: "#991b1b" },
+};
+
+/**
+ * "Humidity" card — humidity as its OWN fact, not just a hero number. Explains what the
+ * current humidity means for the body's ability to cool itself (the thing that actually
+ * makes heat dangerous), colour-coded from dry → oppressive. Shared by both layouts.
+ */
+export function HumidityCard({ fact, className = "" }: { fact: HumidityFact; className?: string }) {
+  const s = HUMIDITY_STYLE[fact.level];
+  return (
+    <section className={`${DC_CARD} ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5">
+          <Droplet className="h-3.5 w-3.5 text-[#0ea5e9]" />
+          <span className={DC_MONO_HEAD}>Humidity</span>
+        </span>
+        <span className="text-[15px] font-bold" style={{ color: s.accent }}>
+          {fact.rhPct}%
+        </span>
+      </div>
+      <div className="mt-2">
+        <span
+          className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+          style={{ background: s.chipBg, color: s.chipInk }}
+        >
+          {fact.label}
+        </span>
+      </div>
+      <p className="mt-2 text-[13px] font-medium text-[#44403c]">{fact.title}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-[#57534e]">{fact.detail}</p>
     </section>
   );
 }

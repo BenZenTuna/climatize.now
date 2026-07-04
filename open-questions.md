@@ -13,7 +13,9 @@ screening rules (which conditions/medications/ages cap or withhold a plan) are m
 **source-cited** starting points drawn from public guidance (NWS heat-index bands, WBGT
 flag systems, heat-illness literature). They are coded as clearly-labeled, tunable
 constants. **Before this is ever used by real people, a clinician should sanity-check
-them.** Not a blocker for the prototype.
+them.** Not a blocker for the prototype. (2026-07-04: this now also covers
+`HEAT_STIMULUS_FLOOR_C` = 26.7°C / 80°F — the day-peak "feels-like" below which the heat
+programme stands down as "not enough heat to train"; see decisions D39.)
 
 ### Q2a — Hosting & domain (now that it's a static site)
 **Resolved direction:** public, worldwide, **anonymous, no logins, no data collection** →
@@ -80,6 +82,13 @@ analog: habituation can MASK danger** — you feel fine while frostbite/hypother
   Store gains a `domain: HEAT | COLD` flag; the gap inverts (`originBaseline − currentWindChill`).
   **Cold-water immersion (cold-shock gasp reflex → drowning/cardiac) must be gated hard or excluded**
   in favour of cold showers/air. Reuses the store, weather layer, daily-loop UX, and privacy model.
+
+_(2026-07-04, D39): distinct from building the cold domain, the HEAT app now handles a cold/cool
+DESTINATION honestly — when the day's peak feels-like is below the heat-training floor it stands the
+heat programme down ("it's cooler than your body is used to — heat tolerance fades gently; we resume on
+warm days") with 0 heat-minutes and gives NO cold-exposure advice. That closes the "unrealistic
+guidance for colder cities" bug without committing to (b). Green-lighting (b) would ADD real
+cold-adaptation training on top of this._
 
 **Recommendation:** (a) is done; **(b) is the live decision** — green-light cold as a v2 domain? It's
 compelling and on-brand ("climatize" both ways) but doubles the safety surface (its own overlay +

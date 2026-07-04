@@ -5,6 +5,42 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-04 — Realistic cool/cold-destination guidance + honest windows + humidity fact card
+
+Owner asked to test the platform with similar / hotter / **colder-than-adapted** test cities and fix
+the unrealistic results. I ran the **real engine** against six synthetic trips and confirmed three
+problems, then fixed all three (decisions **D39**). 115 tests (+18) + tsc + static export clean;
+before/after verified against the six cities. **Not committed — owner runs /save.** Redeploy (static
+export) to ship.
+
+- **Root problems found by testing.** A hot-adapted body sent somewhere cool (Dubai baseline 34°C →
+  Bergen peak ~12°C) got a near-full HEAT dose: "build heat tolerance", "warm enough to start
+  sweating", rationale "the heat here is close to what your body is used to" — nonsense at 12°C, and it
+  even ramped UP on later days. Cause: `gapPenalty()` clamps a negative gap to 0. Separately, the
+  "window to be outside" ballooned to the fixed "5–11am / 5–10pm" on every mild/cold day (owner's
+  "mechanic recommended window") because the cool-block comfort floor lets all comfortable hours
+  qualify. And humidity was only a bare hero stat.
+- **Fix 1 — stand-down (the only tested-engine change).** New `HEAT_STIMULUS_FLOOR_C` (26.7°C / 80°F)
+  in `constants.ts`; `generateDayPlan` returns a new `standDownPlan` (0 heat-min, REST) when the day's
+  peak feels-like is below it — copy branches on colder-than-adapted ("heat tolerance fades gently,
+  we resume on warm days") vs merely mild. Gives NO cold-exposure advice (that's the parked Q6b
+  domain). **Owner picked "stand down honestly"** via AskUserQuestion, knowing it also changes mild
+  home days. Safety overlay untouched. Moved the plan-engine test's 24°C default (now below the floor)
+  to a trainable 30°C `warmNormal`; +3 stand-down tests.
+- **Fix 2 — honest windows.** `TodayView.timingMatters = peak ≥ Caution`. When false, Today + desktop
+  show "Comfortable all day — head out whenever" instead of the two rigid rows, the heat curve stops
+  shading windows, and the NORMAL sub-text is reworded. Program-list 0-min non-hard-stop days now read
+  "No heat needed — too cool" (was misleading "Rest / shelter"). Warm/hot days keep narrowed windows.
+- **Fix 3 — humidity as its own fact.** New pure `lib/physiology/humidity.ts` (`humidityFact`) →
+  DRY / COMFORTABLE / HUMID / OPPRESSIVE plain-language card (shared `HumidityCard` mobile, inline
+  block desktop). **Caught a bug mid-build:** wet-bulb rises in hot-DRY air too, so 44°C/20% RH was
+  labelled "Very humid"; fixed by checking DRY (RH<30) first and requiring RH≥60 AND wet-bulb≥25 for
+  OPPRESSIVE, with the humid tiers gated on it actually being warm. Regression test added.
+- **Still owner's:** clinician review now also covers `HEAT_STIMULUS_FLOOR_C` (Q1). Cold ADAPTATION
+  (Q6b) remains parked — this only makes the HEAT app honest when it's cold, it doesn't train for cold.
+
+---
+
 ## 2026-07-03 — Fix: heatwave detection was blind mid-wave (owner-spotted) → median reference
 
 Owner asked how the tool measures the "used-to" baseline for the same city when you're *already* in

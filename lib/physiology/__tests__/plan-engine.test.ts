@@ -14,7 +14,7 @@ const noScreening: ScreeningFlags = {
   otherHeatCondition: false,
 };
 
-const mild = deriveConditions({ tempC: 24, humidityPct: 45 }); // NORMAL
+const warmNormal = deriveConditions({ tempC: 30, humidityPct: 45 }); // NORMAL, warm enough to train
 const goodFeedback: DailyFeedback = {
   completedExposure: true,
   sweatResponse: 4,
@@ -39,7 +39,7 @@ const badFeedback: DailyFeedback = {
 function input(overrides: Partial<PlanInput>): PlanInput {
   return {
     persona: "ACCLIMATIZER",
-    conditions: mild,
+    conditions: warmNormal,
     screening: noScreening,
     originBaselineHeatIndexC: 18,
     priorAdaptationDays: 3,
@@ -55,7 +55,54 @@ describe("a normal day", () => {
     expect(p.recognition.heatStroke.length).toBeGreaterThan(0);
     expect(p.recognition.stopNow.length).toBeGreaterThan(0);
     expect(p.disclaimer).toMatch(/not medical advice/i);
-    expect(p.gapC).toBeCloseTo(mild.heatIndexC - 18, 6);
+    expect(p.gapC).toBeCloseTo(warmNormal.heatIndexC - 18, 6);
+  });
+});
+
+describe("stands down when there isn't enough heat to train", () => {
+  const cold = deriveConditions({ tempC: 11, humidityPct: 70 }); // ~11°C, well below the floor
+
+  it("a hot-adapted body in a cold city gets an honest no-heat day, not a sweat session", () => {
+    const p = generateDayPlan(
+      input({
+        conditions: cold,
+        currentHeatIndexForGapC: cold.heatIndexC,
+        originBaselineHeatIndexC: 34, // adapted to a hot climate
+        priorAdaptationDays: 5,
+      }),
+    );
+    expect(p.exposureMinutesTarget).toBe(0);
+    expect(p.intensity).toBe("REST");
+    expect(p.safetyLevel).toBe("NORMAL"); // it's cool, not dangerous
+    expect(p.gapC).toBeLessThan(0);
+    // honest wording, and none of the heat-training language the old engine emitted
+    expect(p.headline.toLowerCase()).toMatch(/cooler|no heat/);
+    const allText = `${p.headline} ${p.steps.join(" ")} ${p.rationale}`.toLowerCase();
+    expect(allText).not.toMatch(/build heat tolerance|start sweating/);
+    expect(p.rationale.toLowerCase()).not.toContain("close to what your body");
+    expect(p.rationale.toLowerCase()).toMatch(/cooler than/);
+  });
+
+  it("a mild day (small positive gap) also stands down rather than forcing a session", () => {
+    const mildDay = deriveConditions({ tempC: 24, humidityPct: 50 });
+    const p = generateDayPlan(
+      input({
+        conditions: mildDay,
+        currentHeatIndexForGapC: mildDay.heatIndexC,
+        originBaselineHeatIndexC: 22,
+        priorAdaptationDays: 3,
+      }),
+    );
+    expect(p.exposureMinutesTarget).toBe(0);
+    expect(p.gapC).toBeGreaterThanOrEqual(0);
+    expect(p.headline.toLowerCase()).toMatch(/not enough heat|mild/);
+  });
+
+  it("still prescribes a real session once it's genuinely warm", () => {
+    const p = generateDayPlan(
+      input({ currentHeatIndexForGapC: warmNormal.heatIndexC, originBaselineHeatIndexC: 18 }),
+    );
+    expect(p.exposureMinutesTarget).toBeGreaterThan(0);
   });
 });
 

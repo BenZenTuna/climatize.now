@@ -63,7 +63,9 @@ function DayRow({ d, units }: { d: ProgramDay; units: Units }) {
         : "Skipped"
       : d.minutes > 0
         ? `${d.minutes} min · ${intensityWord(d.intensity)}`
-        : "Rest / shelter";
+        : d.safetyLevel === "HARD_STOP"
+          ? "Rest / shelter"
+          : "No heat needed — too cool";
 
   return (
     <li className={`rounded-2xl border shadow-sm ${border}`}>
