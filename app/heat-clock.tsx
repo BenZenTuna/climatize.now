@@ -1,22 +1,31 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
 import { SkyShapes } from "@/app/sky-icon";
 import type { HeatCurve } from "@/lib/client-program";
-import type { Units } from "@/lib/physiology/types";
+import type { SafetyLevel, Units } from "@/lib/physiology/types";
 import type { SkyKind } from "@/lib/weather/open-meteo";
+
+// Per-level colour + short word for the scrubber readout / dot (matches the chart's
+// 32°/39° threshold colours and the app's NORMAL/CAUTION/HARD_STOP verdicts).
+const LVL: Record<SafetyLevel, { c: string; w: string }> = {
+  NORMAL: { c: "#059669", w: "OK" },
+  CAUTION: { c: "#d97706", w: "Caution" },
+  HARD_STOP: { c: "#dc2626", w: "Danger" },
+};
 
 /**
  * The heat curve: today's hour-by-hour feels-like as an area+line chart. A light
- * left axis of temperature gridlines makes any point on the curve readable at a
- * glance; the shaded green bands are the cool stretches (now including cool
- * overnight hours), dashed lines mark the caution (32°) and danger (39°) heat
- * thresholds, the day's peak is called out, and "NOW" is pinned to the current
- * hour — so the timing message (be active when it's cool, not at the peak) is visual.
+ * left axis of temperature gridlines makes any point on the curve readable; the
+ * shaded green bands are the cool stretches (incl. cool overnight hours), dashed
+ * lines mark the caution (32°) and danger (39°) heat thresholds, and "NOW" is pinned
+ * to the current hour. Touch-drag (mobile) or hover (desktop) anywhere on the plot to
+ * scrub: a dot snaps to the nearest hour and the readout shows that hour's feels-like
+ * and safety verdict.
  */
 export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units: Units; statsRow?: React.ReactNode }) {
-  const { feelsC: feels, windows, nowHour, sky } = curve;
+  const { feelsC: feels, levels, windows, nowHour, sky } = curve;
   const toDisp = (c: number) => Math.round(units === "F" ? (c * 9) / 5 + 32 : c);
   const fromDisp = (d: number) => (units === "F" ? ((d - 32) * 5) / 9 : d);
   const deg = (c: number) => `${toDisp(c)}°`;
@@ -26,6 +35,10 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   const gid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const areaId = `hcArea-${gid}`;
   const lineId = `hcLine-${gid}`;
+
+  const svgRef = useRef<SVGSVGElement>(null);
+  // The hour the user is scrubbing (null = not interacting → the readout shows NOW).
+  const [active, setActive] = useState<number | null>(null);
 
   // A narrower viewBox than the plot's pixel width means each SVG unit renders as more
   // on-screen pixels, so the labels come out legibly large on a phone (the chart scales
@@ -69,6 +82,40 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   // down to its hour at a glance.
   const ticks = [0, 3, 6, 9, 12, 15, 18, 21];
 
+  // --- Scrub interaction: map a pointer's clientX to the nearest hour index ---
+  const idxFromClientX = (clientX: number): number | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    const svgX = ((clientX - rect.left) / rect.width) * W; // viewBox scales to 100% width
+    const i = Math.round(((svgX - pL) / (W - pL - pR)) * (n - 1));
+    return Math.max(0, Math.min(n - 1, i));
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const i = idxFromClientX(e.clientX);
+    if (i != null) setActive(i);
+  };
+  const onDown = (e: React.PointerEvent) => {
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const i = idxFromClientX(e.clientX);
+    if (i != null) setActive(i);
+  };
+  // Touch: clear on release (revert to NOW). Mouse: keep until the pointer leaves, so a
+  // click doesn't blank the readout — hovering drives it.
+  const onUp = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") setActive(null);
+  };
+  const onLeave = () => setActive(null);
+
+  const scrub = active != null;
+  const di = scrub ? active : now; // the index the readout describes
+  const readoutX = Math.max(pL, Math.min(bx(di) - 30, W - pR - 168));
+  const readout = scrub
+    ? `${hourLabel(active)} · ${deg(feels[active])} · ${LVL[levels[active]].w}`
+    : `NOW ${hourLabel(now)} · ${deg(feels[now])}`;
+  const readoutColor = scrub ? LVL[levels[active]].c : "#1c1917";
+
   return (
     <section className={DC_CARD}>
       <div className={`flex justify-between gap-3 ${statsRow ? "flex-wrap items-center" : "items-baseline"}`}>
@@ -77,7 +124,7 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
       </div>
 
       <div className="mt-3">
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
+        <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", touchAction: "pan-y" }}>
           <defs>
             <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#f97316" stopOpacity={0.42} />
@@ -126,8 +173,8 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
             <line key={`wt${i}`} x1={bx(w[0])} x2={bx(w[1])} y1={pT + 2} y2={pT + 2} stroke="#059669" strokeWidth={3.5} strokeLinecap="round" />
           ))}
 
-          {/* Day's peak callout */}
-          {peakIdx !== now && (
+          {/* Day's peak callout (hidden while scrubbing to keep the readout clear) */}
+          {!scrub && peakIdx !== now && (
             <>
               <circle cx={px} cy={py} r={3.5} fill="#ea580c" />
               <text
@@ -143,17 +190,28 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
             </>
           )}
 
+          {/* NOW marker (always shown) */}
           <line x1={nx} x2={nx} y1={pT} y2={base} stroke="#1c1917" strokeWidth={1.5} strokeDasharray="4 4" opacity={0.45} />
           <circle cx={nx} cy={ny} r={7} fill="#ea580c" stroke="#fff" strokeWidth={3} />
+
+          {/* Scrubber marker: guide line + a ring dot coloured by the hour's verdict */}
+          {scrub && (
+            <>
+              <line x1={bx(active)} x2={bx(active)} y1={pT} y2={base} stroke="#1c1917" strokeWidth={1.5} opacity={0.35} />
+              <circle cx={bx(active)} cy={by(feels[active])} r={6.5} fill="#fff" stroke={LVL[levels[active]].c} strokeWidth={3.5} />
+            </>
+          )}
+
+          {/* Readout — NOW by default, the scrubbed hour while interacting */}
           <text
-            x={Math.max(pL, Math.min(nx - 30, W - pR - 96))}
+            x={readoutX}
             y={pT - 8}
             fontFamily='"Space Mono", monospace'
             fontSize={15}
             fontWeight={700}
-            fill="#1c1917"
+            fill={readoutColor}
           >
-            {`NOW ${hourLabel(now)} · ${deg(feels[now])}`}
+            {readout}
           </text>
 
           {ticks.map((hh) => (
@@ -172,6 +230,24 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
               <SkyGlyph kind={sky[hh]} cx={bx(hh)} cy={base + 37} />
             </g>
           ))}
+
+          {/* Transparent interaction overlay over the plot: touch-drag or hover to scrub.
+              touchAction:none here lets a horizontal drag scrub without scrolling the page,
+              while the svg itself keeps pan-y so a vertical swipe still scrolls normally. */}
+          <rect
+            x={pL}
+            y={pT}
+            width={W - pL - pR}
+            height={base - pT}
+            fill="transparent"
+            pointerEvents="all"
+            style={{ cursor: "crosshair", touchAction: "none" }}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onPointerLeave={onLeave}
+          />
         </svg>
       </div>
 
@@ -190,7 +266,7 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
         </span>
       </div>
       <p className="mt-2.5 text-[12.5px] leading-[1.5] text-[#78716c]">
-        The shaded band is your cool window — effort belongs there, not at the midday peak.
+        Drag across the chart (or hover) to read any hour. The shaded band is your cool window — effort belongs there, not at the midday peak.
       </p>
     </section>
   );

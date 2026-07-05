@@ -207,6 +207,7 @@ function computeOvernight(
 /** Today's full-day feels-like curve (24 hourly values) for the heat-curve chart. */
 export interface HeatCurve {
   feelsC: number[]; // length 24, index = local hour; raw °C (chart converts for display)
+  levels: SafetyLevel[]; // length 24, index = local hour; the hour's safety verdict (for the scrubber)
   windows: [number, number][]; // cool-window hour spans to shade [startHour, endHour]
   nowHour: number; // 0–23
   sky: SkyKind[]; // length 24, index = local hour; forecast sky category for the icons
@@ -366,6 +367,24 @@ function buildHeatCurve(mdf: MultiDayForecast, tighten: number, timingMatters: b
   }
   const sky = rawCode.map((c) => skyKindFromWmo(c));
 
+  // Per-hour safety verdict (for the touch/hover scrubber's readout), gap-filled the
+  // same way so every hour has a level even where the forecast had a hole.
+  const rawLevel = new Array<SafetyLevel | null>(24).fill(null);
+  for (const p of today.hours) {
+    if (p.hour >= 0 && p.hour < 24) rawLevel[p.hour] = evaluateEnvironment(p.conditions, tighten).level;
+  }
+  let lastLevel: SafetyLevel | null = null;
+  for (let i = 0; i < 24; i++) {
+    if (rawLevel[i] != null) lastLevel = rawLevel[i];
+    else rawLevel[i] = lastLevel;
+  }
+  let nextLevel: SafetyLevel | null = null;
+  for (let i = 23; i >= 0; i--) {
+    if (rawLevel[i] != null) nextLevel = rawLevel[i];
+    else rawLevel[i] = nextLevel;
+  }
+  const levels = rawLevel.map((l) => l ?? "NORMAL");
+
   // On a comfortable day every hour is fine, so shading "cool windows" is just noise —
   // drop them so the chart doesn't imply hours to avoid that don't exist. On a day that
   // DOES have a hot stretch, shade every genuinely cool hour across the whole 24h —
@@ -373,7 +392,7 @@ function buildHeatCurve(mdf: MultiDayForecast, tighten: number, timingMatters: b
   // real cool stretch, not an artificial cut-off at ~10pm. (The plan's recommended
   // session windows stay waking-hours morning/evening; this is chart shading only.)
   const windows = timingMatters ? coolChartSpans(today.hours, tighten) : [];
-  return { feelsC, windows, nowHour: mdf.now.hour, sky };
+  return { feelsC, levels, windows, nowHour: mdf.now.hour, sky };
 }
 
 export async function buildTodayView(state: AppState): Promise<TodayView> {

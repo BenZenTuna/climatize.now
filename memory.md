@@ -5,6 +5,30 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-05 — Heat-curve chart: interactive scrubber (touch-drag / hover to read any hour)
+
+Owner asked to make the heat curve scrubbable — drag a finger across it on mobile (hover on desktop)
+to move a dot along the curve and read each hour's heat. Built into the real `app/heat-clock.tsx`;
+144 tests + tsc + static build clean. Sent an interactive HTML preview. **Not committed — owner /save.**
+
+- **Data:** added `levels: SafetyLevel[]` (length 24) to `HeatCurve` in `client-program.ts`, computed
+  in `buildHeatCurve` via `evaluateEnvironment(hour.conditions, tighten)` and gap-filled like `feelsC`/
+  `sky`. So the scrubber readout shows the REAL per-hour verdict (heat index + wet-bulb + WBGT), not a
+  rough guess. (`SafetyLevel` was already imported there.)
+- **Interaction (`heat-clock.tsx`):** now a client component with `useState(active: number|null)` +
+  `useRef` on the `<svg>`. A transparent `<rect>` overlay over the plot handles pointer events; the
+  pointer's `clientX` maps to the nearest hour via `getBoundingClientRect` ratio × viewBox width
+  (works despite the 100%-width scaling). While scrubbing: a white ring dot (stroked by the hour's level
+  colour) + guide line snap to that hour, the peak label hides, and the top readout switches to
+  "3pm · 37° · Caution" coloured by level. Not scrubbing → readout shows NOW (unchanged marker).
+- **Touch vs mouse:** overlay `touchAction:none` (horizontal drag scrubs without scrolling); the svg
+  itself keeps `touchAction:pan-y` so a vertical swipe still scrolls the page. `onPointerUp` clears
+  `active` only for non-mouse (touch reverts to NOW on release); mouse keeps it until `pointerleave`, so
+  a click doesn't blank the readout — hover drives it. `setPointerCapture` keeps drags tracking outside
+  the plot. Shared by mobile + desktop layouts (one component), so both get it. Display-only; safety
+  overlay / plan engine / thresholds untouched. LVL map: NORMAL→"OK"/green, CAUTION→amber, HARD_STOP→
+  "Danger"/red (matches the 32/39 line colours).
+
 ## 2026-07-05 — Fixed stale installed-app icons (were flame; now the sun-over-horizon logo)
 
 Owner asked whether the installed-app icons match the landing-page logo. They DIDN'T: the four PWA/
