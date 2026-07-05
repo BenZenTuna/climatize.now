@@ -5,6 +5,31 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-05 — Fixed stale installed-app icons (were flame; now the sun-over-horizon logo)
+
+Owner asked whether the installed-app icons match the landing-page logo. They DIDN'T: the four PWA/
+home-screen PNGs (`public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable.png`,
+`app/apple-icon.png`) were the ORIGINAL BaseHeat **flame** (generated 2026-06-29), while the favicon
+(`app/icon.svg`) and the header wordmark (`app/brand.tsx`) had been redesigned to the **sun-over-
+horizon** glyph on 2026-07-01 — so an installed app showed a flame but the tab/header showed a sun.
+Regenerated all four from the current sun logo; favicon + brand were already correct and unchanged.
+Static build clean; all four emit to `dist/`. **Not committed — owner runs /save.**
+
+- **Rendering pitfall (write this down):** this machine has no sharp/canvas/PIL/rsvg/imagemagick. The
+  only rasteriser is the **Playwright Chromium** at
+  `~/.cache/ms-playwright/chromium-1208/chrome-linux64/chrome` (invoke `--headless=new --screenshot
+  --window-size=W,W --default-background-color=00000000 file.html`). BUT small `--window-size` values
+  (≤~384) **clip** the render (only the top portion fills; the rest is transparent) — 512 renders
+  correctly. So: render bases at **512**, then **downscale** to 192/180. There's no image lib for the
+  downscale, so I used a **pure-Node stdlib PNG pipeline** (zlib inflate + manual per-row unfilter →
+  premultiplied-alpha box resize → deflate + CRC32 re-encode); the throwaway script is in the session
+  scratchpad. If icons ever need regenerating, reuse that 512-then-downscale path.
+- **Variants:** icon-192 / icon-512 = rounded (rx9, transparent corners, matches the favicon);
+  icon-maskable = full-bleed square with the glyph scaled to **0.72** for Android's safe-zone crop;
+  apple-icon (180) = full-bleed square (iOS masks its own corners). All use the same gradient
+  (#fcd34d→#f97316→#ea580c) and glyph paths as `app/icon.svg` / `app/brand.tsx`.
+- Note: `public/og.png` (social share image) is a separate marketing asset, not an app icon — left as-is.
+
 ## 2026-07-05 — Heat-curve chart: readability pass + cool overnight shading (owner-requested)
 
 Owner sent a mobile screenshot of the Today heat-curve (called it one of the most important parts):
