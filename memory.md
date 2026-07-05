@@ -14,9 +14,11 @@ time). **Not committed — owner runs /save.**
 - Then regrouped the lower stack so it reads **… Progress trends → Outdoor air → Adaptation ring →
   Your program → Warning signs**: `<AdaptationRing>` moved down from its old spot (after Seasonal
   context) to sit directly above `<ProgramSection>`, and `<AirUvCard>` sits directly above the ring.
+- Then moved **"Next 7 days" (`ForecastStrip`) + "Outdoor air" (`AirUvCard`) to just above "Today's
+  plan"** (both were lower down). ProgressTrends stays after Overnight/Why.
 Current mobile order top→bottom: Header → Hero → Coming-from → **Heat curve** → Humidity → Seasonal →
-Safety verdict → Plan → Get ready → Rest of day → Overnight → Why → 7-day forecast → Progress trends →
-**Outdoor air → Adaptation → Your program** → Warning signs → sticky CTA.
+Safety verdict → **Next 7 days → Outdoor air** → Plan → Get ready → Rest of day → Overnight → Why →
+Progress trends → Adaptation → Your program → Warning signs → sticky CTA.
 
 ## 2026-07-05 — Condensed "Outdoor air" card + moved it below the program (both layouts)
 

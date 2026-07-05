@@ -351,6 +351,12 @@ export default function TodayPage() {
         )}
       </section>
 
+      {/* 7-DAY FORECAST STRIP */}
+      <ForecastStrip days={p.forecastStrip} units={units} />
+
+      {/* OUTDOOR AIR (air quality + UV advisories) — advisory */}
+      <AirUvCard air={v.airQuality} uv={v.uv} />
+
       {/* TODAY'S PLAN */}
       <section className={DC_CARD_WARM}>
         <div className="flex items-center justify-between gap-2">
@@ -440,14 +446,8 @@ export default function TodayPage() {
         <p className="mt-1.5 text-[13px] leading-relaxed text-[#57534e]">{plan.rationale}</p>
       </section>
 
-      {/* 7-DAY FORECAST STRIP */}
-      <ForecastStrip days={p.forecastStrip} units={units} />
-
       {/* PROGRESS TRENDS */}
       <ProgressTrends state={state} />
-
-      {/* OUTDOOR AIR (air quality + UV advisories) — advisory */}
-      <AirUvCard air={v.airQuality} uv={v.uv} />
 
       {/* ADAPTATION RING */}
       <AdaptationRing
