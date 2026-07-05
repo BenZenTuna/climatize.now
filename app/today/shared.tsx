@@ -5,9 +5,12 @@
 import type { SafetyLevel, Units } from "@/lib/physiology/types";
 import type { OvernightGuidance, OvernightLevel } from "@/lib/physiology/overnight";
 import type { HumidityFact, HumidityLevel } from "@/lib/physiology/humidity";
+import type { AirQualityFact, AirQualityLevel, UvFact, UvLevel } from "@/lib/physiology/air";
+import type { SeasonalContext, SeasonalBand } from "@/lib/physiology/seasonal";
+import type { ClothingGuidance, HydrationPlan } from "@/lib/physiology/session-prep";
 import type { OriginInfo } from "@/lib/client-program";
 import { DC_CARD, DC_MONO_HEAD } from "@/app/dc-styles";
-import { Moon, Droplet, Home } from "@/app/icons";
+import { Moon, Droplet, Home, Haze, Sun, Activity, Shirt } from "@/app/icons";
 import { fmtTemp } from "@/lib/units";
 
 /** Safety verdict palette (Today Dashboard design) + the app's reviewed copy. */
@@ -146,6 +149,201 @@ export function HumidityCard({ fact, className = "" }: { fact: HumidityFact; cla
       </div>
       <p className="mt-2 text-[13px] font-medium text-[#44403c]">{fact.title}</p>
       <p className="mt-1 text-[13px] leading-relaxed text-[#57534e]">{fact.detail}</p>
+    </section>
+  );
+}
+
+/** Air-quality palette, keyed to the US EPA AQI categories (green → maroon). */
+export const AIR_STYLE: Record<AirQualityLevel, { accent: string; chipBg: string; chipInk: string }> = {
+  GOOD: { accent: "#059669", chipBg: "#d1fae5", chipInk: "#047857" },
+  MODERATE: { accent: "#ca8a04", chipBg: "#fef9c3", chipInk: "#854d0e" },
+  SENSITIVE: { accent: "#d97706", chipBg: "#fef3c7", chipInk: "#92400e" },
+  UNHEALTHY: { accent: "#ea580c", chipBg: "#ffedd5", chipInk: "#9a3412" },
+  VERY_UNHEALTHY: { accent: "#dc2626", chipBg: "#fee2e2", chipInk: "#991b1b" },
+  HAZARDOUS: { accent: "#9f1239", chipBg: "#fce7f3", chipInk: "#831843" },
+};
+
+/** UV palette, keyed to the WHO Global Solar UV Index categories (green → violet). */
+export const UV_STYLE: Record<UvLevel, { accent: string; chipBg: string; chipInk: string }> = {
+  LOW: { accent: "#059669", chipBg: "#d1fae5", chipInk: "#047857" },
+  MODERATE: { accent: "#ca8a04", chipBg: "#fef9c3", chipInk: "#854d0e" },
+  HIGH: { accent: "#ea580c", chipBg: "#ffedd5", chipInk: "#9a3412" },
+  VERY_HIGH: { accent: "#dc2626", chipBg: "#fee2e2", chipInk: "#991b1b" },
+  EXTREME: { accent: "#7c3aed", chipBg: "#ede9fe", chipInk: "#5b21b6" },
+};
+
+/**
+ * "Outdoor air" card — air quality (US AQI) and UV (WHO index) as their own plain-language
+ * facts, since a heat session is outdoor exertion (breathing harder, in the sun). Purely
+ * ADVISORY: neither gates the heat plan. Each half renders only if its data was available.
+ * Shared by both layouts.
+ */
+export function AirUvCard({
+  air,
+  uv,
+  className = "",
+}: {
+  air: AirQualityFact | null;
+  uv: UvFact | null;
+  className?: string;
+}) {
+  if (!air && !uv) return null;
+  return (
+    <section className={`${DC_CARD} ${className}`}>
+      <span className={DC_MONO_HEAD}>Outdoor air</span>
+      <div className="mt-2.5 flex flex-col gap-2.5">
+        {air && (
+          <AirUvRow
+            icon={<Haze className="h-3.5 w-3.5 text-[#0ea5e9]" />}
+            heading="Air quality"
+            label={air.label}
+            value={`AQI ${air.usAqi}`}
+            title={air.title}
+            detail={air.detail}
+            style={AIR_STYLE[air.level]}
+          />
+        )}
+        {uv && (
+          <AirUvRow
+            icon={<Sun className="h-3.5 w-3.5 text-[#f59e0b]" />}
+            heading="UV index"
+            label={uv.label}
+            value={`peaks ${uv.uvMax}`}
+            title={uv.title}
+            detail={uv.detail}
+            style={UV_STYLE[uv.level]}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function AirUvRow({
+  icon,
+  heading,
+  label,
+  value,
+  title,
+  detail,
+  style,
+}: {
+  icon: React.ReactNode;
+  heading: string;
+  label: string;
+  value: string;
+  title: string;
+  detail: string;
+  style: { accent: string; chipBg: string; chipInk: string };
+}) {
+  return (
+    <div className="rounded-[14px] px-3 py-2.5" style={{ border: `1px solid ${style.chipBg}`, background: `${style.chipBg}55` }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
+          {icon} {heading}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: style.chipBg, color: style.chipInk }}>
+            {label}
+          </span>
+          <span className="text-[12px] font-bold tabular-nums" style={{ color: style.accent }}>{value}</span>
+        </span>
+      </div>
+      <p className="mt-1 text-[13px] font-medium text-[#44403c]">{title}</p>
+      <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[#57534e]">{detail}</p>
+    </div>
+  );
+}
+
+/** Seasonal-context palette, keyed to how far today sits from the seasonal normal. */
+export const SEASONAL_STYLE: Record<SeasonalBand, { accent: string; chipBg: string; chipInk: string }> = {
+  COOLER: { accent: "#0284c7", chipBg: "#e0f2fe", chipInk: "#075985" },
+  NEAR_NORMAL: { accent: "#059669", chipBg: "#d1fae5", chipInk: "#047857" },
+  WARMER: { accent: "#ea580c", chipBg: "#ffedd5", chipInk: "#9a3412" },
+  MUCH_WARMER: { accent: "#dc2626", chipBg: "#fee2e2", chipInk: "#991b1b" },
+};
+
+/**
+ * "Seasonal context" card — how today's peak compares to what's NORMAL for this place and
+ * time of year (from recent years' archive data). Unusual heat is the dangerous kind, so
+ * this is the "why it matters" framing. Renders only when the normal was available.
+ */
+export function SeasonalCard({ ctx, units, className = "" }: { ctx: SeasonalContext; units: Units; className?: string }) {
+  const s = SEASONAL_STYLE[ctx.band];
+  const arrow = ctx.anomalyC > 0 ? "↑" : ctx.anomalyC < 0 ? "↓" : "→";
+  return (
+    <section className={`${DC_CARD} ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5">
+          <Activity className="h-3.5 w-3.5 text-[#0ea5e9]" />
+          <span className={DC_MONO_HEAD}>vs. seasonal normal</span>
+        </span>
+        <span className="text-[13px] font-bold" style={{ color: s.accent }}>
+          {arrow} {fmtTemp(ctx.todayPeakC, units)}
+        </span>
+      </div>
+      <div className="mt-2">
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: s.chipBg, color: s.chipInk }}>
+          {ctx.label}
+        </span>
+      </div>
+      <p className="mt-2 text-[13px] font-medium text-[#44403c]">{ctx.title}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-[#57534e]">{ctx.detail}</p>
+      <p className="mt-2 text-[12px] text-[#a8a29e]">
+        Today peaks ~{fmtTemp(ctx.todayPeakC, units)} · usual for now ~{fmtTemp(ctx.normalPeakC, units)}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * "Get ready" card — turns the plan into concrete prep: what to wear for the conditions and
+ * a pre/during/after hydration schedule with an electrolyte call. Shown only when there's an
+ * actual session to prep for (minutes > 0). Shared by both layouts.
+ */
+export function SessionPrepCard({
+  clothing,
+  hydration,
+  className = "",
+}: {
+  clothing: ClothingGuidance;
+  hydration: HydrationPlan;
+  className?: string;
+}) {
+  return (
+    <section className={`${DC_CARD} ${className}`}>
+      <span className={DC_MONO_HEAD}>Get ready</span>
+
+      <div className="mt-2.5">
+        <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
+          <Shirt className="h-3.5 w-3.5 text-[#0ea5e9]" /> What to wear
+        </div>
+        <ul className="mt-1.5 list-disc pl-4 text-[12.5px] leading-[1.55] text-[#57534e]">
+          {clothing.items.map((it, i) => (
+            <li key={i}>{it}</li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-3 border-t border-[#f4ead9] pt-3">
+        <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
+          <Droplet className="h-3.5 w-3.5 text-[#0ea5e9]" /> Hydration
+        </div>
+        <div className="mt-1.5 flex flex-col gap-1.5 text-[12.5px] leading-[1.5] text-[#57534e]">
+          <div><span className="font-semibold text-[#44403c]">Before · </span>{hydration.pre}</div>
+          <div><span className="font-semibold text-[#44403c]">During · </span>{hydration.during}</div>
+          <div><span className="font-semibold text-[#44403c]">After · </span>{hydration.post}</div>
+        </div>
+        <div
+          className="mt-2 rounded-[12px] px-2.5 py-2 text-[12.5px] leading-[1.5] text-[#57534e]"
+          style={{ background: hydration.electrolytes ? "#fff7ed" : "#f5f5f4" }}
+        >
+          <span className="font-semibold" style={{ color: hydration.electrolytes ? "#9a3412" : "#57534e" }}>
+            {hydration.electrolytes ? "Add electrolytes · " : "Plain water · "}
+          </span>
+          {hydration.electrolyteNote}
+        </div>
+      </div>
     </section>
   );
 }

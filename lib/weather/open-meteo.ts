@@ -10,6 +10,8 @@ import type { HeatConditions, SafetyLevel } from "../physiology/types";
 
 const GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
 
 export interface GeoResult {
   label: string;
@@ -290,6 +292,106 @@ export async function fetchCurrentConditions(
       : cur.temperature_2m,
     humidityPct: Number.isFinite(cur.relative_humidity_2m) ? cur.relative_humidity_2m : 0,
   };
+}
+
+const isoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * The seasonal-normal peak "feels-like" for a place at THIS time of year: the mean daily
+ * apparent-temperature maximum over a ±7-day calendar window around today, across the past
+ * few years (ERA5 reanalysis via Open-Meteo's archive API — free, CORS-`*`, browser-direct).
+ * Best-effort and time-bounded: returns null on any error or if it takes too long, so it can
+ * never hold up the plan. Each past year is a small independent window, fetched in parallel.
+ */
+export async function fetchSeasonalNormalC(
+  latitude: number,
+  longitude: number,
+  years = 5,
+): Promise<number | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4500);
+  try {
+    const now = new Date();
+    const reqs = Array.from({ length: years }, (_, i) => {
+      const center = new Date(now.getFullYear() - (i + 1), now.getMonth(), now.getDate());
+      const start = new Date(center);
+      start.setDate(start.getDate() - 7);
+      const end = new Date(center);
+      end.setDate(end.getDate() + 7);
+      const params = new URLSearchParams({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        start_date: isoDate(start),
+        end_date: isoDate(end),
+        daily: "apparent_temperature_max",
+        timezone: "auto",
+      });
+      return fetch(`${ARCHIVE_URL}?${params.toString()}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    });
+    const results = await Promise.all(reqs);
+    const vals: number[] = [];
+    for (const data of results) {
+      for (const v of (data?.daily?.apparent_temperature_max ?? []) as unknown[]) {
+        if (Number.isFinite(Number(v))) vals.push(Number(v));
+      }
+    }
+    if (vals.length < 5) return null; // too little data to call a "normal"
+    return vals.reduce((s, v) => s + v, 0) / vals.length;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Current air quality (US AQI + fine particles) and UV (now + today's peak). */
+export interface AirUvSnapshot {
+  usAqi: number | null;
+  pm25: number | null;
+  uvNow: number | null;
+  uvMax: number | null; // today's peak UV index
+}
+
+/**
+ * Live air quality + UV for a coordinate, from Open-Meteo's separate air-quality API
+ * (same no-key, CORS-`*`, browser-direct model as the weather calls). This is an ADDITIVE
+ * ADVISORY layer: it returns null on ANY error and each field is independently null-guarded,
+ * so a missing/failed air-quality response can never break the (heat) Today view.
+ */
+export async function fetchAirQuality(
+  latitude: number,
+  longitude: number,
+): Promise<AirUvSnapshot | null> {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    current: "us_aqi,pm2_5,uv_index",
+    daily: "uv_index_max",
+    timezone: "auto",
+    forecast_days: "1",
+  });
+  try {
+    const res = await fetch(`${AIR_QUALITY_URL}?${params.toString()}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const cur = data?.current;
+    if (!cur) return null;
+    const num = (x: unknown): number | null => (Number.isFinite(Number(x)) ? Number(x) : null);
+    const snap: AirUvSnapshot = {
+      usAqi: num(cur.us_aqi),
+      pm25: num(cur.pm2_5),
+      uvNow: num(cur.uv_index),
+      uvMax: num(data?.daily?.uv_index_max?.[0]),
+    };
+    // Nothing usable → treat as unavailable rather than a card full of blanks.
+    if (snap.usAqi == null && snap.uvNow == null && snap.uvMax == null) return null;
+    return snap;
+  } catch {
+    return null;
+  }
 }
 
 export interface DayForecast {

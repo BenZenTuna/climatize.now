@@ -807,3 +807,88 @@ Scope: the safety overlay's fail-safe guard + weather-ingestion guards + 2 regre
 tsc + static export clean. Other review findings (host CSP/security headers; SRI-pinning the
 GoatCounter script; a `postcss` audit bump; validating geocode coordinates) were reported to the owner
 and left for a decision. **Not committed — owner runs /save.**
+
+---
+
+## 2026-07-04 — Outdoor-air layer: air-quality + UV advisories (roadmap #5)
+
+**D41 — The Today view gains live air-quality (US EPA AQI) and UV (WHO index) guidance, as an
+ADDITIVE ADVISORY layer that never gates the safety overlay.** After the security review the owner
+asked for development suggestions; from the roadmap they picked "air quality + UV" and asked to build
+it. Rationale for the feature and its boundaries:
+
+- **Why it belongs in a heat app.** A heat-acclimatization session is outdoor exertion: you breathe
+  harder (so air pollution matters *more* during a session, not less) and you're in the sun longer.
+  These are the two other outdoor hazards that bracket the heat dose, so surfacing them is on-mission
+  and expands "is it OK to be outside" beyond heat alone — the reason this was the roadmap pick most
+  likely to change how the product is positioned.
+- **Advisory, NOT a safety gate (deliberate).** Neither AQI nor UV feeds `evaluateEnvironment` or caps
+  the dose. Heat remains the only thing that hard-stops a plan. Wiring air quality into the overlay
+  (e.g. "AQI ≥ X withholds the session") is defensible but would be a new hard-stop pathway that needs
+  its own clinician/threshold review (Q1) — so it's kept as prominent guidance for now (`advisesCaution`
+  / `advisesProtection` booleans let the UI escalate the copy). This mirrors how overnight-recovery was
+  scoped (D35): additive foresight, not a change to the tested core.
+- **Standard breakpoints, not novel numbers.** `US_AQI_BANDS` (EPA AirNow categories) and
+  `UV_INDEX_BANDS` (WHO Global Solar UV Index) are published category boundaries, in `constants.ts`
+  with sources. UV is classified off the **day's peak** (`uv_index_max`), because that's what you plan
+  around; the current value is carried for context. A genuine synergy is called out in the copy: the
+  cooler morning/evening windows the plan already favours are also the low-UV hours.
+- **Fails soft, always.** New `fetchAirQuality` hits Open-Meteo's *separate* air-quality API host
+  (same no-key, CORS-`*`, browser-direct model — verified live) and returns **null on any error**,
+  with every field independently null-guarded; it's fetched in the existing `buildTodayView`
+  `Promise.all` with `.catch(() => null)`. So a failed or partial air-quality response leaves the heat
+  view completely intact — the cards simply don't render. Upholds D21 (nothing server-side; location
+  only ever goes browser→Open-Meteo).
+
+Scope: new pure module `lib/physiology/air.ts` (`airQualityFact` + `uvFact`, 10 tests) + constants +
+`fetchAirQuality` + two nullable `TodayView` fields + a shared `AirUvCard` (mobile) / inline desktop
+block + a `Haze` icon + a how-it-works section with EPA/WHO sources. The safety overlay, thresholds,
+plan engine, acclimatization core, and window logic are untouched. 127 tests (+10) + tsc + static
+export clean; API + a live Delhi fact check verified. **Follow-up:** the HEATWAVE_READY persona's own
+screen doesn't render these yet (data is on the view). **Not committed — owner runs /save.**
+
+---
+
+## 2026-07-04 — Three roadmap features: instant check, seasonal context, session prep
+
+**D42 — Added a public no-onboarding "instant check" page, a "vs. seasonal normal" context read, and
+a "what to wear + hydration" session planner — all additive, reusing the existing pure-module → view
+field → shared card pattern, with the safety overlay and plan engine untouched.** The owner shelved
+the cold domain, asked for more functionality ideas, and picked these three to build in order.
+
+- **Instant check (`/check`).** A deliberately anonymous front door: no persona, no health screening,
+  no stored state. `buildInstantCheck` reuses the same window picker + humidity/air/UV/seasonal facts
+  as the Today view, but runs the safety gates **untightened** (there's no screening) and the page says
+  so plainly ("general read, not personalised"), then routes to `/onboarding` for a real plan.
+  Rationale: the app previously showed *zero* value before a full onboarding — the highest-drop-off
+  point. This turns the whole engine into a shareable utility and is the top-of-funnel. It reuses
+  `PlaceInput`, `HumidityCard`, `AirUvCard`, `SeasonalCard`, and the `SAFE` palette; entry links were
+  added to the footer and onboarding. Uses the browser Geolocation API (no reverse geocoder needed —
+  coords are enough).
+
+- **Seasonal context (`seasonal.ts` + `fetchSeasonalNormalC`).** "Today's peak is X° above the
+  seasonal normal here." The normal is the mean `apparent_temperature_max` over a ±7-day calendar
+  window across the past 5 years, from Open-Meteo's **archive API (ERA5)** — verified CORS-`*`. Design
+  choices: (1) **5 small parallel per-year window calls** rather than one huge multi-year range —
+  tiny payloads, latency of a single call; (2) **best-effort only** — an `AbortController` 4.5s
+  timeout and null on any error, added to the existing `Promise.all`, so it can never delay or break
+  the plan (the card simply doesn't render). The band/copy escalate the "unusual heat is the dangerous
+  kind" message — the same logic as the heatwave anomaly, now made explicit for the traveller. It is
+  **advisory only**; it does not touch the safety gates.
+
+- **Session prep (`session-prep.ts`).** `clothingGuidance` + `hydrationSchedule` turn the plan's
+  window conditions + length/intensity into a concrete gear list (keyed to heat, humidity level, and
+  the UV advisory) and a pre/during/after fluid schedule with an electrolyte call. Thresholds live in
+  `constants.ts` `SESSION_PREP` (sip-schedule > 20 min; electrolytes ≥ 45 min) — guidance, not safety
+  gates, but named/tunable and flagged for the same Q1 review; the fluid volumes are general
+  ACSM/CDC-informed ranges kept as copy with "drink to thirst / pale-yellow urine" still the real
+  target. Rendered as a shared `SessionPrepCard` ("Get ready"), gated on `exposureMinutesTarget > 0`
+  (only shown when there's an actual session), on mobile and as a full-width desktop row.
+
+Scope: three additive pure modules + `fetchSeasonalNormalC` + one new page + nullable/derived
+`TodayView`/`InstantCheck` fields + shared cards + `Haze`/`Shirt`/`Activity` icons + a how-it-works
+source (ERA5). The safety overlay, thresholds, plan engine, acclimatization core, and window logic are
+unchanged. 142 tests (+15: 7 seasonal, 8 session-prep) + tsc + static export clean; the air-quality
+and archive APIs verified live (Seville seasonal normal 37.1°C from 75 samples). **Follow-ups:** these
+render on the standard personas' Today + `/check`, not the HEATWAVE_READY screen; the instant check is
+heat-only (no session, so no session-prep card there). **Not committed — owner runs /save.**

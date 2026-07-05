@@ -5,6 +5,71 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-04 — BUILT: 3 features — instant check (#1), seasonal context (#3), session prep (#10)
+
+Owner declined the cold domain for now, asked for more functionality ideas, then picked three from
+the new list and asked to build them one by one. All done (decisions **D42**). 142 tests (+15) + tsc
++ static export clean; APIs verified live (air-quality + archive/ERA5 CORS `*`; Seville seasonal
+normal 37.1°C from 75 samples). **Not committed — owner runs /save.**
+
+- **#1 Instant "is it safe right now?" check — new public page `/check`.** Anonymous, NO onboarding /
+  screening / stored state: type a city or **use my location** (Geolocation API) → live verdict,
+  best window, humidity, air+UV, seasonal context, then a CTA to build a full plan. New
+  `buildInstantCheck(lat,lon,label,units)` in `client-program.ts` (reuses the same window logic +
+  facts as Today; safety gates run untightened since there's no screening, and the page says so).
+  Reuses `PlaceInput`, `HumidityCard`, `AirUvCard`, `SeasonalCard`, `SAFE`. Entry links added to the
+  footer (`layout.tsx`) and the onboarding page. It's the top-of-funnel: value before commitment.
+- **#3 Seasonal/historical context.** New pure `lib/physiology/seasonal.ts` (`seasonalContext`) →
+  4 bands (COOLER/NEAR_NORMAL/WARMER/MUCH_WARMER) from today's peak vs a seasonal normal, with the
+  "unusual heat is the dangerous kind" framing. New `fetchSeasonalNormalC(lat,lon)` in `open-meteo.ts`
+  hits Open-Meteo's **archive API** (ERA5) — 5 small parallel calls (past 5y, ±7-day window each),
+  mean of `apparent_temperature_max`; **AbortController 4.5s timeout + null on any error**, so it's
+  best-effort and never delays the plan (added to the Today + check `Promise.all`). Shared
+  `SeasonalCard` (mobile + check) + inline desktop block. `TodayView`/`InstantCheck` gain `seasonal`.
+  7 tests. ERA5 source added to how-it-works.
+- **#10 What-to-wear + hydration/electrolyte planner.** New pure `lib/physiology/session-prep.ts`
+  (`clothingGuidance` + `hydrationSchedule`) → concrete gear list (light/loose, humidity → damp
+  bandana, dry → lip balm, UV → hat/SPF, keyed to the UV advisory) and a pre/during/after fluid
+  schedule scaled by minutes/intensity/heat/humidity, with an electrolyte call. Thresholds in
+  `constants.ts` `SESSION_PREP` (sip>20min, electrolytes≥45min; tunable, pending Q1). New shared
+  `SessionPrepCard` ("Get ready") rendered on mobile after the plan + a full-width desktop row, both
+  gated on `exposureMinutesTarget > 0`. `TodayView` gains `clothing` + `hydration`. New `Shirt` icon.
+  8 tests.
+- **Pattern used throughout:** additive pure module → nullable/derived `TodayView` field → shared
+  card, mirroring humidity/air. Safety overlay, thresholds, plan engine, window logic all untouched.
+  New `Activity`-icon reuse (seasonal), `Haze`/`Shirt` icons. `/check` + `/today` prerender clean.
+
+## 2026-07-04 — BUILT: outdoor-air layer (air quality + UV advisories) — roadmap item #5
+
+After the security review, owner asked for development suggestions; I gave a prioritized roadmap
+(see reply that session). Owner picked **#5 — air quality + UV** and asked to plan + build it. Done
+end-to-end (decisions **D41**). 127 tests (+10) + tsc + static export clean; the Open-Meteo
+air-quality API verified live (CORS `*`, field names) + a live Delhi fact check (AQI 138 → "Sensitive
+groups", UV peak 4.65 → "Moderate"). **Not committed — owner runs /save.**
+
+- **Why it fits:** a heat session is outdoor exertion → you breathe harder (pollution matters more)
+  and stay in the sun (UV). Both bracket the session. Built as **additive ADVISORY** — neither gates
+  the safety overlay (that would need its own Q1 threshold review); heat is still the only hard-stop.
+- **New pure module `lib/physiology/air.ts`** (mirrors `humidity.ts`): `airQualityFact({usAqi,pm25})`
+  → 6 US-EPA levels (GOOD→HAZARDOUS), `advisesCaution` at AQI≥101; `uvFact({uvMax,uvNow})` → 5
+  WHO levels (LOW→EXTREME) classified off the **day's PEAK** (plan around it), `advisesProtection` at
+  UV≥3. Copy ties both to the outdoor session (shorten/move indoors; sunscreen/timing) and notes the
+  synergy: the cool morning/evening windows are also the low-UV hours. Standard published breakpoints
+  in `constants.ts` (`US_AQI_BANDS`, `UV_INDEX_BANDS`).
+- **Weather layer:** new `fetchAirQuality(lat,lon)` → `AirUvSnapshot` from Open-Meteo's separate
+  **air-quality-api** host (`current=us_aqi,pm2_5,uv_index` + `daily=uv_index_max`). Returns **null on
+  ANY error**, each field independently null-guarded — so a failed/partial air-quality response can
+  never break the heat Today view. Fetched in the `buildTodayView` `Promise.all` with `.catch(()=>null)`.
+- **TodayView** gains `airQuality: AirQualityFact | null` and `uv: UvFact | null` (computed only when
+  data came back). **UI:** shared `AirUvCard` (`app/today/shared.tsx`, palettes `AIR_STYLE`/`UV_STYLE`)
+  rendered after the humidity card on mobile; inlined into the desktop "day & night" card after the
+  humidity block (same precedent as humidity). New `Haze` icon. **How-it-works** got a new "air & sun"
+  section + 2 sources (EPA AQI, WHO UV). Tests: `air.test.ts` (10).
+- **Not done (noted):** the HEATWAVE_READY persona has its own `today/heatwave.tsx` screen and does
+  NOT yet render these (data is on the view, just not shown there) — a clean follow-up, and heat+smog
+  is a real heatwave combo worth adding. `US_AQI_BANDS`/`UV_INDEX_BANDS` are standard categories so
+  they don't strictly need Q1, but the "what to advise at each level" is guidance.
+
 ## 2026-07-04 — Security/robustness review + FIX: safety overlay no longer fails OPEN on bad weather data
 
 Owner asked for a platform review + security check. Ran tests (115) / tsc / audit and read the

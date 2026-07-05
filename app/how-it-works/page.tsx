@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Brand } from "@/app/brand";
-import { Thermometer, Droplet, ShieldCheck, Activity, Sparkle, Home } from "@/app/icons";
+import { Thermometer, Droplet, ShieldCheck, Activity, Sparkle, Home, Sun } from "@/app/icons";
 
 export const metadata: Metadata = {
   title: "How climatize.now works — the science",
@@ -39,6 +39,9 @@ const SRC = {
   fanModelling: "https://doi.org/10.1016/S2542-5196(21)00136-4",
   cdcHeat: "https://www.cdc.gov/heat-health/about/index.html",
   whoHeat: "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health",
+  epaAqi: "https://www.airnow.gov/aqi/aqi-basics/",
+  whoUv: "https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-uv-index",
+  era5: "https://open-meteo.com/en/docs/historical-weather-api",
 } as const;
 
 function Src({ href, children }: { href: string; children: React.ReactNode }) {
@@ -167,6 +170,30 @@ export default function HowItWorks() {
             When tonight won&apos;t cool off we flag it and nudge you toward a cooler sleeping space; and
             if you sleep badly in the heat, the next morning&apos;s check-in eases your plan
             automatically.
+          </p>
+        </Section>
+
+        <Section icon={<Sun className="h-5 w-5" />} title="The other things about being outside: air &amp; sun">
+          <p>
+            A heat session is <strong>outdoor exertion</strong>, and exercise makes you breathe harder
+            and stay in the sun longer — so two other outdoor hazards bracket it, and we surface both
+            alongside the heat. Neither changes the heat plan; they inform it.
+          </p>
+          <p>
+            <strong>Air quality.</strong> We read the live{" "}
+            <Src href={SRC.epaAqi}>US EPA Air Quality Index</Src> for where you are. Because harder
+            breathing means inhaling more pollution, the advice tightens a step earlier than passive
+            &quot;just being outside&quot; guidance: once air is unhealthy for sensitive groups
+            (AQI 101+) we suggest keeping the session shorter or moving it indoors — a warm room still
+            gives the heat stimulus — and higher still we say skip outdoor exertion.
+          </p>
+          <p>
+            <strong>UV.</strong> We show today&apos;s peak{" "}
+            <Src href={SRC.whoUv}>WHO Global Solar UV Index</Src> with the sun-protection level that goes
+            with it. There&apos;s a happy overlap here: the cooler morning and evening windows the plan
+            already steers you toward are also the <em>low-UV</em> hours, so timing your exposure for the
+            heat tends to reduce your sun load at the same time. Air-quality and UV data come from
+            Open-Meteo, fetched in your browser like the weather — nothing extra is sent anywhere.
           </p>
         </Section>
 
@@ -331,6 +358,16 @@ export default function HowItWorks() {
             <li>
               Warm-night (&quot;tropical night&quot;) heat-mortality and sleep-in-heat literature —
               overnight cooling and recovery.
+            </li>
+            <li>
+              <Src href={SRC.epaAqi}>US EPA Air Quality Index (AQI) Basics</Src> and{" "}
+              <Src href={SRC.whoUv}>WHO Global Solar UV Index</Src> — the air-quality and UV advisory
+              categories.
+            </li>
+            <li>
+              <Src href={SRC.era5}>Open-Meteo historical weather (ERA5 reanalysis)</Src> — the
+              recent-years averages we compare today against for the &quot;vs. seasonal normal&quot;
+              read.
             </li>
           </ul>
           <p className="mt-3">

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import OnboardingForm from "./OnboardingForm";
 import { Brand } from "@/app/brand";
 import { Sun } from "@/app/icons";
@@ -16,6 +17,13 @@ export default function OnboardingPage() {
           live weather and give you a safe plan for today — then adjust it as you go.
         </p>
       </header>
+      <p className="rise -mt-4 mb-6 text-center text-sm text-slate-500">
+        Just want a quick read on the weather?{" "}
+        <Link href="/check" className="font-semibold text-orange-500 underline">
+          Check conditions now
+        </Link>{" "}
+        — no sign-up.
+      </p>
       <OnboardingForm />
     </main>
   );

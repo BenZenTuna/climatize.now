@@ -111,6 +111,44 @@ export const WINDOW_COMFORT_BAND_C = 3;
 export const HEAT_STIMULUS_FLOOR_C = HEAT_INDEX_BANDS_C.CAUTION; // 26.7°C / 80°F
 
 // ---------------------------------------------------------------------------
+// Outdoor-air advisories (air quality + UV). ADDITIVE and ADVISORY ONLY — they
+// inform the user about the OTHER hazards of being outside (pollution, sun) that
+// bracket a heat session, but they do NOT gate the safety overlay (heat remains the
+// only thing that hard-stops a plan; wiring AQI/UV into the overlay would need its own
+// threshold review — see open-questions Q1). These are STANDARD published breakpoints,
+// not novel numbers: US EPA AirNow AQI categories, and the WHO Global Solar UV Index.
+// ---------------------------------------------------------------------------
+
+// Session-prep thresholds (what-to-wear + hydration planner). Guidance, not safety gates —
+// they decide when the copy adds electrolytes / heavier sun protection. General
+// evidence-informed defaults (ACSM/CDC hydration guidance); tunable, pending Q1.
+export const SESSION_PREP = {
+  // Sip-during guidance kicks in for sessions longer than this (min); shorter = a few sips.
+  SIP_SCHEDULE_MIN: 20,
+  // Electrolytes advised once a session is at least this long (min) — meaningful sweat loss.
+  ELECTROLYTE_MIN: 45,
+} as const;
+
+// US EPA AQI category lower bounds (the AQI is a 0–500+ index; these are the breakpoints
+// between named categories). Source: US EPA "Air Quality Index (AQI) Basics", AirNow.
+export const US_AQI_BANDS = {
+  MODERATE: 51, // 51–100  Moderate
+  SENSITIVE: 101, // 101–150 Unhealthy for Sensitive Groups
+  UNHEALTHY: 151, // 151–200 Unhealthy
+  VERY_UNHEALTHY: 201, // 201–300 Very Unhealthy
+  HAZARDOUS: 301, // 301+    Hazardous
+} as const;
+
+// WHO Global Solar UV Index category lower bounds. Source: WHO "Global Solar UV Index:
+// A Practical Guide" (2002). Exercise sun-protection advice keys off these.
+export const UV_INDEX_BANDS = {
+  MODERATE: 3, // 3–5   Moderate
+  HIGH: 6, // 6–7   High
+  VERY_HIGH: 8, // 8–10  Very high
+  EXTREME: 11, // 11+   Extreme
+} as const;
+
+// ---------------------------------------------------------------------------
 // Adaptation program parameters.
 // Heat acclimatization: ~7–14 days, most gains in week one; the daily stimulus is
 // roughly 60–90 min of raised core temperature; adaptation DECAYS without exposure

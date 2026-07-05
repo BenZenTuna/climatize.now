@@ -31,7 +31,7 @@ import { fmtTemp, fmtTempRange, PERSONA_LABEL } from "@/lib/units";
 import type { Units } from "@/lib/physiology/types";
 import { DesktopToday } from "@/app/today/desktop";
 import { HeatwaveToday } from "@/app/today/heatwave";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard, OriginStrip, HumidityCard } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, OvernightCard, OriginStrip, HumidityCard, AirUvCard, SeasonalCard, SessionPrepCard } from "@/app/today/shared";
 
 export default function TodayPage() {
   const router = useRouter();
@@ -276,6 +276,12 @@ export default function TodayPage() {
       {/* HUMIDITY (its own fact) */}
       <HumidityCard fact={v.humidity} />
 
+      {/* OUTDOOR AIR (air quality + UV advisories) */}
+      <AirUvCard air={v.airQuality} uv={v.uv} />
+
+      {/* SEASONAL CONTEXT (today vs the normal for this place/time) */}
+      {v.seasonal && <SeasonalCard ctx={v.seasonal} units={units} />}
+
       {/* ADAPTATION RING */}
       <AdaptationRing
         pct={p.adaptationPct}
@@ -407,6 +413,11 @@ export default function TodayPage() {
           </span>
         </div>
       </section>
+
+      {/* GET READY (what to wear + hydration schedule) — only when there's a session */}
+      {plan.exposureMinutesTarget > 0 && (
+        <SessionPrepCard clothing={v.clothing} hydration={v.hydration} />
+      )}
 
       {/* REST OF DAY (recovery) */}
       <section className={DC_CARD}>

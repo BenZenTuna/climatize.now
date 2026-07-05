@@ -95,7 +95,11 @@ export default function RootLayout({
         )}
         {children}
         <footer className="mt-auto border-t border-slate-100 px-5 py-5 text-center text-xs text-slate-400">
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link href="/check" className="hover:text-slate-600">
+              Check conditions
+            </Link>
+            <span aria-hidden>·</span>
             <Link href="/how-it-works" className="hover:text-slate-600">
               How it works
             </Link>

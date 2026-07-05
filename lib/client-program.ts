@@ -6,6 +6,8 @@
 import {
   fetchMultiDayForecast,
   fetchCurrentConditions,
+  fetchAirQuality,
+  fetchSeasonalNormalC,
   pickWindowAnchor,
   findGoodWindows,
   heatwaveNormalHeatIndexC,
@@ -20,6 +22,14 @@ import { assessScreening, evaluateEnvironment } from "./physiology/safety";
 import { restOfDayGuidance, type RestOfDayGuidance } from "./physiology/recovery";
 import { overnightRecoveryGuidance, type OvernightGuidance } from "./physiology/overnight";
 import { humidityFact, type HumidityFact } from "./physiology/humidity";
+import { airQualityFact, uvFact, type AirQualityFact, type UvFact } from "./physiology/air";
+import { seasonalContext, type SeasonalContext } from "./physiology/seasonal";
+import {
+  clothingGuidance,
+  hydrationSchedule,
+  type ClothingGuidance,
+  type HydrationPlan,
+} from "./physiology/session-prep";
 import {
   detectHeatwave,
   isHeatwaveDay,
@@ -235,6 +245,11 @@ export interface TodayView {
   peakFeelsLikeC: number; // the day's hottest heat index
   timingMatters: boolean; // false when the whole day is comfortable → "go whenever"
   humidity: HumidityFact; // plain-language read of the current humidity
+  airQuality: AirQualityFact | null; // outdoor air-quality advisory (null if unavailable)
+  uv: UvFact | null; // UV / sun-protection advisory (null if unavailable)
+  seasonal: SeasonalContext | null; // how today compares to the seasonal normal (null if unavailable)
+  clothing: ClothingGuidance; // what to wear for today's session (conditions-specific)
+  hydration: HydrationPlan; // concrete pre/during/post fluid schedule for the session
   nowSafetyLevel: SafetyLevel; // how dangerous it is RIGHT NOW (vs the safe window)
   restOfDay: RestOfDayGuidance; // how to spend the rest of today (with/without AC)
   restOfDayPeakFeelsLikeC: number; // peak feels-like over the hours still ahead
@@ -368,12 +383,15 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
   // moment (a median is spike-robust, so recomputing it daily is safe).
   const daysToFetch =
     state.persona === "HEATWAVE_READY" ? HEATWAVE.prepareHorizonDays + HEATWAVE.minRunDays + 1 : 2;
-  const [mdf, heatwaveNormalC, originInfo] = await Promise.all([
+  const [mdf, heatwaveNormalC, originInfo, airUv, seasonalNormalC] = await Promise.all([
     fetchMultiDayForecast(state.current.lat, state.current.lon, daysToFetch, tighten),
     state.persona === "HEATWAVE_READY"
       ? heatwaveNormalHeatIndexC(state.current.lat, state.current.lon).catch(() => null)
       : Promise.resolve(null),
     computeOriginInfo(state),
+    // Additive advisories — each best-effort, never blocks or fails the heat view (null on error).
+    fetchAirQuality(state.current.lat, state.current.lon).catch(() => null),
+    fetchSeasonalNormalC(state.current.lat, state.current.lon).catch(() => null),
   ]);
   const today = mdf.days[0];
   const window = pickUpcomingWindow(mdf, tighten);
@@ -396,6 +414,18 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     heatIndexC: mdf.now.conditions.heatIndexC,
   });
 
+  // Outdoor-air advisories (additive; each independently present only if its data came back).
+  const airQuality =
+    airUv && airUv.usAqi != null ? airQualityFact({ usAqi: airUv.usAqi, pm25: airUv.pm25 }) : null;
+  const uv =
+    airUv && (airUv.uvMax != null || airUv.uvNow != null)
+      ? uvFact({ uvMax: airUv.uvMax ?? airUv.uvNow ?? 0, uvNow: airUv.uvNow ?? 0 })
+      : null;
+  const seasonal =
+    seasonalNormalC != null
+      ? seasonalContext({ todayPeakC: dayPeakHeatIndexC, normalPeakC: seasonalNormalC })
+      : null;
+
   const D = currentProgramDay(state);
   const prior = adaptationAfter(state, Math.max(0, D - 1));
   const yLog = D > 0 ? state.logs[D - 1] : undefined;
@@ -413,6 +443,19 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     safestWindowLabel: window.label,
   });
 
+  const clothing = clothingGuidance({
+    windowFeelsLikeC: window.point.conditions.heatIndexC,
+    humidityLevel: humidity.level,
+    uvLevel: uv?.level ?? null,
+    intensity: plan.intensity,
+  });
+  const hydration = hydrationSchedule({
+    minutes: plan.exposureMinutesTarget,
+    intensity: plan.intensity,
+    windowFeelsLikeC: window.point.conditions.heatIndexC,
+    humidityLevel: humidity.level,
+  });
+
   return {
     programDay: D,
     plan,
@@ -425,6 +468,11 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     peakFeelsLikeC: dayPeakHeatIndexC,
     timingMatters,
     humidity,
+    airQuality,
+    uv,
+    seasonal,
+    clothing,
+    hydration,
     nowSafetyLevel: evaluateEnvironment(mdf.now.conditions, tighten).level,
     restOfDay: restOfDay.guidance,
     restOfDayPeakFeelsLikeC: restOfDay.peakFeelsLikeC,
@@ -434,6 +482,92 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     heatwave: computeHeatwave(mdf, state, heatwaveNormalC ?? originBaseline(state)),
     originInfo,
     units: state.units,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Instant conditions check (anonymous — no onboarding, no health screening)
+// ---------------------------------------------------------------------------
+
+/** A one-shot read of a place's heat conditions right now, for the public /check tool. */
+export interface InstantCheck {
+  label: string;
+  now: HeatConditions;
+  windKmh: number;
+  nowSafetyLevel: SafetyLevel;
+  nowSummary: string; // plain-language read of right-now conditions ("" when mild)
+  peakFeelsLikeC: number; // the day's hottest feels-like
+  peakSafetyLevel: SafetyLevel;
+  timingMatters: boolean; // false when the whole day is comfortable → "go whenever"
+  goodWindows: WindowDisplay[]; // morning + evening slots with ranges
+  windowLabel: string; // best upcoming window label
+  windowSafetyLevel: SafetyLevel;
+  humidity: HumidityFact;
+  airQuality: AirQualityFact | null;
+  uv: UvFact | null;
+  seasonal: SeasonalContext | null;
+  units: Units;
+}
+
+/**
+ * Read a location's live heat conditions WITHOUT any profile: no persona, no health
+ * screening (so the safety gates run untightened, and we say so), no stored state. Powers
+ * the public "is it safe right now?" check that lets anyone see the core answer before
+ * committing to onboarding. Reuses the same window logic + facts as the Today view.
+ */
+export async function buildInstantCheck(
+  lat: number,
+  lon: number,
+  label: string,
+  units: Units,
+): Promise<InstantCheck> {
+  const [mdf, airUv, seasonalNormalC] = await Promise.all([
+    fetchMultiDayForecast(lat, lon, 1, 0),
+    fetchAirQuality(lat, lon).catch(() => null),
+    fetchSeasonalNormalC(lat, lon).catch(() => null),
+  ]);
+  const today = mdf.days[0];
+  const window = pickUpcomingWindow(mdf, 0);
+  const goodWindows = findUpcomingGoodWindows(mdf, 0);
+
+  const peak = today.peak;
+  const peakFeelsLikeC = peak.heatIndexC;
+  const timingMatters = peakFeelsLikeC >= HEAT_INDEX_BANDS_C.CAUTION;
+
+  const nowEnv = evaluateEnvironment(mdf.now.conditions, 0);
+  const humidity = humidityFact({
+    humidityPct: mdf.now.conditions.humidityPct,
+    airTempC: mdf.now.conditions.tempC,
+    wetBulbC: mdf.now.conditions.wetBulbC,
+    heatIndexC: mdf.now.conditions.heatIndexC,
+  });
+  const airQuality =
+    airUv && airUv.usAqi != null ? airQualityFact({ usAqi: airUv.usAqi, pm25: airUv.pm25 }) : null;
+  const uv =
+    airUv && (airUv.uvMax != null || airUv.uvNow != null)
+      ? uvFact({ uvMax: airUv.uvMax ?? airUv.uvNow ?? 0, uvNow: airUv.uvNow ?? 0 })
+      : null;
+
+  return {
+    label,
+    now: mdf.now.conditions,
+    windKmh: mdf.nowWindKmh,
+    nowSafetyLevel: nowEnv.level,
+    nowSummary: nowEnv.summary,
+    peakFeelsLikeC,
+    peakSafetyLevel: evaluateEnvironment(peak, 0).level,
+    timingMatters,
+    goodWindows,
+    windowLabel: window.label,
+    windowSafetyLevel: evaluateEnvironment(window.point.conditions, 0).level,
+    humidity,
+    airQuality,
+    uv,
+    seasonal:
+      seasonalNormalC != null
+        ? seasonalContext({ todayPeakC: peakFeelsLikeC, normalPeakC: seasonalNormalC })
+        : null,
+    units,
   };
 }
 
