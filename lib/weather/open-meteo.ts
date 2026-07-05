@@ -604,6 +604,50 @@ export function findGoodWindows(hours: HourPoint[], tightenC = 0, isEstimate = f
 }
 
 /**
+ * FULL-DAY cool spans for the heat-curve CHART only (not the plan's recommended
+ * session windows, which stay waking-hours morning/evening — see findGoodWindows).
+ * Every hour of the day (0–23, INCLUDING the overnight/sleeping hours) is shaded when
+ * it's genuinely cool: not a HARD_STOP and within WINDOW_COMFORT_BAND_C of the day's
+ * coolest hour, or below the comfortable floor. So if the small hours stay cool, the
+ * chart's green band now extends through the night instead of stopping at ~10pm —
+ * showing the real cool stretch. Returns contiguous [startHour, endHour] spans.
+ */
+export function coolChartSpans(hours: HourPoint[], tightenC = 0): [number, number][] {
+  const byHour = new Map<number, HourPoint>();
+  for (const h of hours) if (h.hour >= 0 && h.hour < 24) byHour.set(h.hour, h);
+  const present = [...byHour.values()];
+  const notHardStop = (p: HourPoint) =>
+    evaluateEnvironment(p.conditions, tightenC).level !== "HARD_STOP";
+  const safe = present.filter(notHardStop);
+  if (!safe.length) return [];
+
+  const coolest = safe.reduce((a, b) =>
+    b.conditions.heatIndexC < a.conditions.heatIndexC ? b : a,
+  );
+  const ceiling = Math.max(
+    coolest.conditions.heatIndexC + WINDOW_COMFORT_BAND_C,
+    HEAT_INDEX_BANDS_C.CAUTION,
+  );
+  const isCool = (h: number) => {
+    const p = byHour.get(h);
+    return p != null && p.conditions.heatIndexC <= ceiling && notHardStop(p);
+  };
+
+  const spans: [number, number][] = [];
+  let start: number | null = null;
+  for (let h = 0; h < 24; h++) {
+    if (isCool(h)) {
+      if (start === null) start = h;
+    } else if (start !== null) {
+      spans.push([start, h - 1]);
+      start = null;
+    }
+  }
+  if (start !== null) spans.push([start, 23]);
+  return spans;
+}
+
+/**
  * The anchor hour the plan engine should be evaluated at. We pick the best
  * good-window (lowest worst-level, then coolest warm-edge) and return its WARM EDGE
  * conditions — the hottest moment someone would actually be active in the

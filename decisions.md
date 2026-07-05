@@ -892,3 +892,53 @@ unchanged. 142 tests (+15: 7 seasonal, 8 session-prep) + tsc + static export cle
 and archive APIs verified live (Seville seasonal normal 37.1°C from 75 samples). **Follow-ups:** these
 render on the standard personas' Today + `/check`, not the HEATWAVE_READY screen; the instant check is
 heat-only (no session, so no session-prep card there). **Not committed — owner runs /save.**
+
+---
+
+## 2026-07-05 — Heat-curve chart: readability + cool overnight shading
+
+**D43 — The Today heat-curve was made legible on mobile, and its green "cool window" shading now spans
+the overnight/sleeping hours when they stay cool — both DISPLAY-only changes; the safety overlay, plan
+engine, thresholds, and the plan's recommended session windows are untouched.** The owner (on a phone
+screenshot) reported the chart's text and icons were too small to read temperatures off — only the
+32°/39° lines were legible — and asked whether 32/39 are fixed or humidity-dynamic, to make it more
+readable, and to shade cool sleeping hours.
+
+- **32/39 are display constants against a humidity-driven curve (no change to their nature).** The two
+  dashed reference lines are hard-coded in `heat-clock.tsx` at 32° and 39° — rounded NWS heat-index
+  category boundaries (EXTREME_CAUTION 32.2°C/90°F, DANGER 39.4°C/103°F from `HEAT_INDEX_BANDS_C`). They
+  are fixed on purpose (standard published categories). What IS humidity-dynamic is everything they sit
+  on: the orange curve is the **feels-like / apparent temperature** (humidity already inside it), and the
+  **green cool-window bands** are decided by the full safety overlay (heat index + wet-bulb + WBGT,
+  OR-gated, plus screening tightening) — so on a very humid day the green shading can stop while the
+  orange line is still under 32°. Kept the lines as-is (they're indicative markers, not the decision
+  boundary) and explained this to the owner rather than making them move.
+
+- **Readability (geometry rewrite of `app/heat-clock.tsx`).** Narrowed the viewBox from 680×272 to
+  **520×250** so each SVG user-unit renders as more on-screen pixels (the chart is still `width:100%`, so
+  this is the lever that makes text bigger on a phone without changing layout); bumped every font (hour
+  labels 12→14, NOW 12→15 bold, threshold labels 12→13 bold); added a **left temperature axis** (light
+  gridlines + labels at round 5°C / 10°F steps, with an adaptive lo/hi that always keeps 32 and 39 in
+  view) so a reader can trace any point's temperature, not just the two lines; added a **peak callout**
+  on the curve's max (the key "how hot does it get" number); moved the 32/39 labels to the right edge and
+  gave them their words ("Caution 32°" / "Danger 39°"); enlarged the sky glyphs ×1.35 and the NOW dot.
+  The component is shared by the mobile (`today/page.tsx`) and desktop (`today/desktop.tsx`) layouts, so
+  both improve from one change; the unique-`useId`-gradient rule (D-note in memory 2026-07-02) is kept.
+
+- **Cool overnight shading — CHART ONLY.** New exported `coolChartSpans(hours, tightenC)` in
+  `open-meteo.ts` scans all 24 hours (including the sleeping hours the plan windows exclude) and returns
+  contiguous "cool" spans — an hour qualifies when it is not a HARD_STOP and its heat index is within
+  `WINDOW_COMFORT_BAND_C` of the day's coolest hour, or below the comfortable floor. `buildHeatCurve`
+  feeds the chart's green bands from this (when `timingMatters`) instead of the waking-hours
+  `findGoodWindows`, so the band now continues through the night whenever it stays cool instead of
+  cutting off at ~10pm. **The plan's recommended session windows were deliberately NOT changed** —
+  `findGoodWindows` and `pickWindowAnchor` still return the waking morning (5–11) / evening (17–22)
+  blocks, because the app should not recommend a 3am workout; this change only makes the *chart* honest
+  about which hours are genuinely cool. Reason it's safe: it's presentation over the same
+  `evaluateEnvironment` verdicts — no threshold, gate, or dose moved.
+
+Scope: geometry rewrite of `heat-clock.tsx` + one new pure exported helper (`coolChartSpans`) + a
+two-line swap in `buildHeatCurve`. The safety overlay, plan engine, acclimatization core, screening, and
+the recommended-window logic are untouched. 144 tests (+2 in `windows.test.ts`: across-midnight shading
+and all-hard-stop → no shading) + tsc + static export clean. Thresholds still pending clinician review
+(Q1). **Not committed — owner runs /save.** Redeploy (static export) to ship.

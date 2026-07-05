@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { findGoodWindows, pickWindowAnchor, type HourPoint } from "../open-meteo";
+import { findGoodWindows, pickWindowAnchor, coolChartSpans, type HourPoint } from "../open-meteo";
 import { evaluateEnvironment } from "../../physiology/safety";
 import { fmtTempRange } from "../../units";
 
@@ -90,6 +90,35 @@ describe("pickWindowAnchor — the verdict/dose anchor matches the window", () =
   it("falls back to the coolest hour (and hard-stops) when no safe window exists", () => {
     const a = pickWindowAnchor(evening([42, 41, 41, 40, 40, 39.5]));
     expect(evaluateEnvironment(a.point.conditions).level).toBe("HARD_STOP");
+  });
+});
+
+describe("coolChartSpans — full-day cool shading (incl. overnight)", () => {
+  // A full 24h day: hot midday peak, cool evening that STAYS cool through the night.
+  const fullDay = (): HourPoint[] => {
+    const his: Record<number, number> = {};
+    // hot daytime
+    for (let h = 10; h <= 18; h++) his[h] = 30 + (h <= 14 ? h - 10 : 18 - h) * 2; // peak ~38 at 14
+    // cool morning + cool evening + cool overnight
+    for (let h = 0; h < 24; h++) if (his[h] == null) his[h] = 22;
+    return Object.entries(his).map(([h, hi]) => hour(Number(h), hi));
+  };
+
+  it("shades cool hours across midnight, not just the waking morning/evening", () => {
+    const spans = coolChartSpans(fullDay());
+    const flat = new Set<number>();
+    for (const [a, b] of spans) for (let h = a; h <= b; h++) flat.add(h);
+    // Overnight/sleeping hours are shaded when they stay cool…
+    expect(flat.has(0)).toBe(true);
+    expect(flat.has(3)).toBe(true);
+    expect(flat.has(23)).toBe(true);
+    // …and the hot midday peak is NOT shaded.
+    expect(flat.has(14)).toBe(false);
+  });
+
+  it("shades nothing when the whole day is a hard stop", () => {
+    const allHot = Array.from({ length: 24 }, (_, h) => hour(h, 41));
+    expect(coolChartSpans(allHot)).toEqual([]);
   });
 });
 

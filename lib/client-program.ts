@@ -10,6 +10,7 @@ import {
   fetchSeasonalNormalC,
   pickWindowAnchor,
   findGoodWindows,
+  coolChartSpans,
   heatwaveNormalHeatIndexC,
   skyKindFromWmo,
   dominantDaySky,
@@ -366,10 +367,12 @@ function buildHeatCurve(mdf: MultiDayForecast, tighten: number, timingMatters: b
   const sky = rawCode.map((c) => skyKindFromWmo(c));
 
   // On a comfortable day every hour is fine, so shading "cool windows" is just noise —
-  // drop them so the chart doesn't imply hours to avoid that don't exist.
-  const windows = timingMatters
-    ? findGoodWindows(today.hours, tighten).map((w) => [w.startHour, w.endHour] as [number, number])
-    : [];
+  // drop them so the chart doesn't imply hours to avoid that don't exist. On a day that
+  // DOES have a hot stretch, shade every genuinely cool hour across the whole 24h —
+  // including the overnight/sleeping hours when they stay cool — so the band shows the
+  // real cool stretch, not an artificial cut-off at ~10pm. (The plan's recommended
+  // session windows stay waking-hours morning/evening; this is chart shading only.)
+  const windows = timingMatters ? coolChartSpans(today.hours, tighten) : [];
   return { feelsC, windows, nowHour: mdf.now.hour, sky };
 }
 

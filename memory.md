@@ -5,6 +5,39 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-05 — Heat-curve chart: readability pass + cool overnight shading (owner-requested)
+
+Owner sent a mobile screenshot of the Today heat-curve (called it one of the most important parts):
+text/icons too small to read temperatures off the map, only the 32°/39° lines legible; asked (a) is
+32/39 constant or humidity-dynamic, (b) make it more readable, (c) shade the cool window into
+sleeping hours when temps allow. Done (decisions **D43**); 144 tests (+2) + tsc + static build clean.
+**Not committed — owner runs /save.** Sent a phone-width HTML preview of the new chart.
+
+- **(a) Answer — the two dashed lines are display CONSTANTS, but the chart is humidity-driven.**
+  `heat-clock.tsx` hard-codes `refs = [[32,…],[39,…]]` ≈ the NWS heat-index category boundaries
+  EXTREME_CAUTION (32.2°C/90°F) and DANGER (39.4°C/103°F) from `HEAT_INDEX_BANDS_C` — they don't move.
+  BUT they're drawn against the orange **feels-like / apparent-temperature** curve, which already bakes
+  in humidity, and the **green cool-window bands** come from the full safety overlay (heat index +
+  wet-bulb + WBGT, OR-gated, + screening tightening) — all humidity-inclusive. So the green shading can
+  end while the orange line is still below 32° on a very humid day. The lines are indicative category
+  markers, not the decision boundary. No change made to their nature (they're standard NWS bands).
+- **(b) Readability — rewrote `app/heat-clock.tsx` geometry.** Narrowed the viewBox 680×272→**520×250**
+  so each unit renders as more on-screen px (chart still `width:100%`); bumped all fonts (hour labels
+  12→14, NOW 12→15, threshold labels 12→13+bold, new peak label); added a **left temperature axis**
+  (gray gridlines + labels at round 5°C / 10°F steps, adaptive lo/hi) so any point is readable, not just
+  32/39; added a **"peak 37°" callout** at the curve max; moved the 32/39 labels to the right edge with
+  their words ("Caution 32°" / "Danger 39°"); enlarged sky icons ×1.35 and the NOW dot. Desktop + mobile
+  share the component (both `today/page.tsx` + `today/desktop.tsx`), so both improve.
+- **(c) Cool overnight shading — chart only.** New exported `coolChartSpans(hours, tightenC)` in
+  `open-meteo.ts`: scans ALL 24h (incl. sleeping hours) and returns contiguous cool spans (not HARD_STOP
+  AND heat index ≤ coolest-hour + `WINDOW_COMFORT_BAND_C`, or ≤ the comfort floor). `buildHeatCurve` now
+  feeds the chart's green bands from this instead of `findGoodWindows` (when `timingMatters`), so the
+  band extends through the night when it stays cool instead of stopping at ~10pm. **Deliberately did NOT
+  touch the plan's recommended session windows** (`findGoodWindows`/`pickWindowAnchor` stay waking-hours
+  morning/evening) — we don't want to recommend a 3am workout, only show the true cool stretch. Safety
+  overlay, plan engine, thresholds untouched. 2 tests in `windows.test.ts` (across-midnight shading;
+  all-hard-stop → nothing).
+
 ## 2026-07-04 — BUILT: 3 features — instant check (#1), seasonal context (#3), session prep (#10)
 
 Owner declined the cold domain for now, asked for more functionality ideas, then picked three from
