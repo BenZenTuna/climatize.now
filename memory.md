@@ -5,12 +5,18 @@ Newest entry at the top.
 
 ---
 
-## 2026-07-05 — Mobile: moved the heat-curve graph up under "Coming from"
+## 2026-07-05 — Mobile: heat-curve up under "Coming from"; then Outdoor-air/Adaptation regrouped
 
-Owner asked to move the "Today's heat · hourly" `<HeatClock>` on **mobile** to just under the "Coming
-from" (OriginStrip) section — was lower, after the safety-verdict card. Pure JSX reorder in
-`app/today/page.tsx` (now: Coming-from → Heat curve → Humidity → Seasonal → Ring → Safety → Plan …).
-Desktop layout untouched. tsc + static build clean. **Not committed — owner runs /save.**
+Two owner mobile-reorder requests (`app/today/page.tsx` only; desktop untouched; tsc + build clean each
+time). **Not committed — owner runs /save.**
+- Moved the "Today's heat · hourly" `<HeatClock>` to just under the "Coming from" (OriginStrip) section
+  (was after the safety-verdict card).
+- Then regrouped the lower stack so it reads **… Progress trends → Outdoor air → Adaptation ring →
+  Your program → Warning signs**: `<AdaptationRing>` moved down from its old spot (after Seasonal
+  context) to sit directly above `<ProgramSection>`, and `<AirUvCard>` sits directly above the ring.
+Current mobile order top→bottom: Header → Hero → Coming-from → **Heat curve** → Humidity → Seasonal →
+Safety verdict → Plan → Get ready → Rest of day → Overnight → Why → 7-day forecast → Progress trends →
+**Outdoor air → Adaptation → Your program** → Warning signs → sticky CTA.
 
 ## 2026-07-05 — Condensed "Outdoor air" card + moved it below the program (both layouts)
 

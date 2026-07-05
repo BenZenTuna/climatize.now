@@ -282,17 +282,6 @@ export default function TodayPage() {
       {/* SEASONAL CONTEXT (today vs the normal for this place/time) */}
       {v.seasonal && <SeasonalCard ctx={v.seasonal} units={units} />}
 
-      {/* ADAPTATION RING */}
-      <AdaptationRing
-        pct={p.adaptationPct}
-        daysLogged={p.daysLogged}
-        totalDays={p.totalDays}
-        currentDay={p.currentDay}
-        heatDoseMinutes={p.heatDoseMinutes}
-        fullAdaptLabel={p.fullAdaptLabel}
-        trend7Pct={p.trend7Pct}
-      />
-
       {/* SAFETY VERDICT + COOLER WINDOWS */}
       <section className="rounded-[20px] p-4" style={{ background: safety.bg, border: `1px solid ${safety.border}` }}>
         <div className="flex items-center gap-2">
@@ -457,11 +446,22 @@ export default function TodayPage() {
       {/* PROGRESS TRENDS */}
       <ProgressTrends state={state} />
 
+      {/* OUTDOOR AIR (air quality + UV advisories) — advisory */}
+      <AirUvCard air={v.airQuality} uv={v.uv} />
+
+      {/* ADAPTATION RING */}
+      <AdaptationRing
+        pct={p.adaptationPct}
+        daysLogged={p.daysLogged}
+        totalDays={p.totalDays}
+        currentDay={p.currentDay}
+        heatDoseMinutes={p.heatDoseMinutes}
+        fullAdaptLabel={p.fullAdaptLabel}
+        trend7Pct={p.trend7Pct}
+      />
+
       {/* FULL PROGRAM (tap a day) */}
       <ProgramSection view={p} units={units} />
-
-      {/* OUTDOOR AIR (air quality + UV advisories) — advisory, so it sits below the program */}
-      <AirUvCard air={v.airQuality} uv={v.uv} />
 
       {/* WARNING SIGNS */}
       <section className={DC_CARD}>
