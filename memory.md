@@ -5,6 +5,30 @@ Newest entry at the top.
 
 ---
 
+## 2026-07-05 — Mobile: moved the heat-curve graph up under "Coming from"
+
+Owner asked to move the "Today's heat · hourly" `<HeatClock>` on **mobile** to just under the "Coming
+from" (OriginStrip) section — was lower, after the safety-verdict card. Pure JSX reorder in
+`app/today/page.tsx` (now: Coming-from → Heat curve → Humidity → Seasonal → Ring → Safety → Plan …).
+Desktop layout untouched. tsc + static build clean. **Not committed — owner runs /save.**
+
+## 2026-07-05 — Condensed "Outdoor air" card + moved it below the program (both layouts)
+
+Owner asked to condense the Outdoor-air section and move it below the "Next 7/14 days" program.
+Display-only; 144 tests + tsc + static build clean. **Not committed — owner runs /save.**
+
+- **Condensed `AirUvCard` (`app/today/shared.tsx`):** dropped the two bordered boxes and the longer
+  `detail` paragraph; each metric is now one compact line — icon + heading + level chip + value + the
+  one-line `title` takeaway. Air & UV sit **side-by-side on `sm+`** (`grid sm:grid-cols-2`), stacked on
+  mobile. `AirUvRow` prop `title`/`detail` → single `note`. (`air.detail`/`uv.detail` still exist on the
+  facts, just not shown here — how-it-works still covers the science.)
+- **Mobile (`app/today/page.tsx`):** moved `<AirUvCard>` from just-after-Humidity (top) to **right after
+  `<ProgramSection>`** ("Your program" = the 7/14-day list). It's advisory, so it belongs below the plan.
+- **Desktop (`app/today/desktop.tsx`):** removed the hand-rolled inline air/UV block from the "Your day &
+  night" card (it duplicated the shared card) and added a new **Row 4b** `<AirUvCard>` (col-span-12) right
+  after the Program calendar (Row 4). Now DRY — desktop reuses the shared component. Dropped the unused
+  `airStyle`/`uvStyle` locals, the `AIR_STYLE`/`UV_STYLE`/`Haze` imports.
+
 ## 2026-07-05 — Heat-curve chart: interactive scrubber (touch-drag / hover to read any hour)
 
 Owner asked to make the heat curve scrubbable — drag a finger across it on mobile (hover on desktop)

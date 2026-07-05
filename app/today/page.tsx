@@ -273,11 +273,11 @@ export default function TodayPage() {
       {/* COMING FROM (origin city live temp) */}
       {v.originInfo && <OriginStrip origin={v.originInfo} hereTempC={v.current.tempC} units={units} />}
 
+      {/* HEAT CURVE */}
+      <HeatClock curve={v.heatCurve} units={units} />
+
       {/* HUMIDITY (its own fact) */}
       <HumidityCard fact={v.humidity} />
-
-      {/* OUTDOOR AIR (air quality + UV advisories) */}
-      <AirUvCard air={v.airQuality} uv={v.uv} />
 
       {/* SEASONAL CONTEXT (today vs the normal for this place/time) */}
       {v.seasonal && <SeasonalCard ctx={v.seasonal} units={units} />}
@@ -361,9 +361,6 @@ export default function TodayPage() {
           </ul>
         )}
       </section>
-
-      {/* HEAT CURVE */}
-      <HeatClock curve={v.heatCurve} units={units} />
 
       {/* TODAY'S PLAN */}
       <section className={DC_CARD_WARM}>
@@ -462,6 +459,9 @@ export default function TodayPage() {
 
       {/* FULL PROGRAM (tap a day) */}
       <ProgramSection view={p} units={units} />
+
+      {/* OUTDOOR AIR (air quality + UV advisories) — advisory, so it sits below the program */}
+      <AirUvCard air={v.airQuality} uv={v.uv} />
 
       {/* WARNING SIGNS */}
       <section className={DC_CARD}>

@@ -5,7 +5,7 @@ import { HeatClock } from "@/app/heat-clock";
 import { ForecastStrip } from "@/app/forecast-strip";
 import { Sidebar } from "@/app/today/sidebar";
 import { ProgramCalendar } from "@/app/today/program-calendar";
-import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT, OriginStrip, HUMIDITY_STYLE, AIR_STYLE, UV_STYLE, SEASONAL_STYLE, SessionPrepCard } from "@/app/today/shared";
+import { SAFE, INTENSITY_LABEL, ADJUST, windLabel, PlanPill, RecognitionList, NIGHT, OriginStrip, HUMIDITY_STYLE, SEASONAL_STYLE, SessionPrepCard, AirUvCard } from "@/app/today/shared";
 import { Ring } from "@/app/adaptation-ring";
 import { DC_CARD, DC_MONO_HEAD, DC_MONO_SMALL } from "@/app/dc-styles";
 import {
@@ -18,7 +18,6 @@ import {
   MapPin,
   Moon,
   Sun,
-  Haze,
   Thermometer,
   Wind,
 } from "@/app/icons";
@@ -94,8 +93,6 @@ export function DesktopToday({
   const overnight = v.overnight;
   const nightC = overnight ? NIGHT[overnight.level] : null;
   const humidStyle = HUMIDITY_STYLE[v.humidity.level];
-  const airStyle = v.airQuality ? AIR_STYLE[v.airQuality.level] : null;
-  const uvStyle = v.uv ? UV_STYLE[v.uv.level] : null;
   const seasonStyle = v.seasonal ? SEASONAL_STYLE[v.seasonal.band] : null;
 
   // Stats row injected into HeatClock header
@@ -326,45 +323,7 @@ export function DesktopToday({
                 <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#57534e]">{v.humidity.detail}</p>
               </div>
 
-              {/* Air quality + UV (advisory) */}
-              {v.airQuality && airStyle && (
-                <div
-                  className="mt-2.5 rounded-[14px] px-3 py-2.5"
-                  style={{ border: `1px solid ${airStyle.chipBg}`, background: `${airStyle.chipBg}55` }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
-                      <Haze className="h-3.5 w-3.5 text-[#0ea5e9]" /> Air quality
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: airStyle.chipBg, color: airStyle.chipInk }}>
-                        {v.airQuality.label}
-                      </span>
-                      <span className="text-[12px] font-bold tabular-nums" style={{ color: airStyle.accent }}>AQI {v.airQuality.usAqi}</span>
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#57534e]">{v.airQuality.detail}</p>
-                </div>
-              )}
-              {v.uv && uvStyle && (
-                <div
-                  className="mt-2.5 rounded-[14px] px-3 py-2.5"
-                  style={{ border: `1px solid ${uvStyle.chipBg}`, background: `${uvStyle.chipBg}55` }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
-                      <Sun className="h-3.5 w-3.5 text-[#f59e0b]" /> UV index
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: uvStyle.chipBg, color: uvStyle.chipInk }}>
-                        {v.uv.label}
-                      </span>
-                      <span className="text-[12px] font-bold tabular-nums" style={{ color: uvStyle.accent }}>peaks {v.uv.uvMax}</span>
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#57534e]">{v.uv.detail}</p>
-                </div>
-              )}
+              {/* Air quality + UV moved below the program calendar (advisory) */}
               {v.seasonal && seasonStyle && (
                 <div
                   className="mt-2.5 rounded-[14px] px-3 py-2.5"
@@ -578,6 +537,13 @@ export function DesktopToday({
             <div id="program" className="col-span-12 scroll-mt-6">
               <ProgramCalendar view={p} startISO={state.startISO} units={units} />
             </div>
+
+            {/* ── ROW 4b: Outdoor air (advisory) — below the program ── */}
+            {(v.airQuality || v.uv) && (
+              <div className="col-span-12">
+                <AirUvCard air={v.airQuality} uv={v.uv} />
+              </div>
+            )}
 
             {/* ── ROW 5: Warning signs (12) ── */}
 

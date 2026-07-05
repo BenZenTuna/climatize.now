@@ -191,26 +191,24 @@ export function AirUvCard({
   return (
     <section className={`${DC_CARD} ${className}`}>
       <span className={DC_MONO_HEAD}>Outdoor air</span>
-      <div className="mt-2.5 flex flex-col gap-2.5">
+      <div className="mt-2 grid gap-x-5 gap-y-2 sm:grid-cols-2">
         {air && (
           <AirUvRow
-            icon={<Haze className="h-3.5 w-3.5 text-[#0ea5e9]" />}
+            icon={<Haze className="h-4 w-4 shrink-0 text-[#0ea5e9]" />}
             heading="Air quality"
             label={air.label}
             value={`AQI ${air.usAqi}`}
-            title={air.title}
-            detail={air.detail}
+            note={air.title}
             style={AIR_STYLE[air.level]}
           />
         )}
         {uv && (
           <AirUvRow
-            icon={<Sun className="h-3.5 w-3.5 text-[#f59e0b]" />}
+            icon={<Sun className="h-4 w-4 shrink-0 text-[#f59e0b]" />}
             heading="UV index"
             label={uv.label}
             value={`peaks ${uv.uvMax}`}
-            title={uv.title}
-            detail={uv.detail}
+            note={uv.title}
             style={UV_STYLE[uv.level]}
           />
         )}
@@ -219,38 +217,35 @@ export function AirUvCard({
   );
 }
 
+/** One compact metric line: icon + heading + level chip + value, with a one-line takeaway. */
 function AirUvRow({
   icon,
   heading,
   label,
   value,
-  title,
-  detail,
+  note,
   style,
 }: {
   icon: React.ReactNode;
   heading: string;
   label: string;
   value: string;
-  title: string;
-  detail: string;
+  note: string;
   style: { accent: string; chipBg: string; chipInk: string };
 }) {
   return (
-    <div className="rounded-[14px] px-3 py-2.5" style={{ border: `1px solid ${style.chipBg}`, background: `${style.chipBg}55` }}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#44403c]">
-          {icon} {heading}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: style.chipBg, color: style.chipInk }}>
+    <div className="flex items-start gap-2">
+      <span className="mt-[1px]">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[12.5px] font-bold text-[#44403c]">{heading}</span>
+          <span className="rounded-full px-1.5 py-0.5 text-[10.5px] font-bold" style={{ background: style.chipBg, color: style.chipInk }}>
             {label}
           </span>
-          <span className="text-[12px] font-bold tabular-nums" style={{ color: style.accent }}>{value}</span>
-        </span>
+          <span className="text-[11.5px] font-bold tabular-nums" style={{ color: style.accent }}>{value}</span>
+        </div>
+        <p className="mt-0.5 text-[12px] leading-[1.4] text-[#57534e]">{note}</p>
       </div>
-      <p className="mt-1 text-[13px] font-medium text-[#44403c]">{title}</p>
-      <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[#57534e]">{detail}</p>
     </div>
   );
 }
