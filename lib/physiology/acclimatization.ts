@@ -31,6 +31,16 @@ export function personaFullDoseMinutes(p: Persona): number {
   return PERSONA_PROGRAM[p].fullDoseMinutes;
 }
 
+/**
+ * How many adaptation-days the ramp really takes for this persona AND this heat gap:
+ * a big origin→here jump stretches it (by up to RAMP.largeGapRampStretch). The daily
+ * target and the "how adapted are you" ring must both use this, or the ring reads
+ * "fully adapted" while the daily dose is still climbing.
+ */
+export function effectiveRampDays(persona: Persona, gapC: number): number {
+  return personaRampDays(persona) * (1 + RAMP.largeGapRampStretch * gapPenalty(gapC));
+}
+
 /** How strongly the heat gap should hold the ramp back, 0 (small) … 1 (large). */
 export function gapPenalty(gapC: number): number {
   return clamp01(
@@ -57,7 +67,7 @@ export function rampTargetMinutes(
     (RAMP.startFractionSmallGap - RAMP.startFractionLargeGap) * penalty;
   const start = full * startFraction;
 
-  const rampDays = personaRampDays(persona) * (1 + RAMP.largeGapRampStretch * penalty);
+  const rampDays = effectiveRampDays(persona, gapC);
   const progress = clamp01(adaptationDays / rampDays);
 
   const eased = Math.pow(progress, 1 + RAMP.largeGapCurve * penalty);

@@ -47,10 +47,14 @@ any CDN.
 
 ## The daily loop (data flow)
 
-1. Onboarding writes the profile (incl. health answers) to `localStorage` and resolves the
-   origin baseline once.
+0. `/` (front page) runs the anonymous quick check; a saved plan sends the visitor to `/today`.
+1. Onboarding (3 steps; goal derived in `lib/goal.ts`) writes the profile (incl. health answers)
+   to `localStorage` and resolves the origin baseline once.
+   `/today` first picks the phase from the saved state alone (`programPhase`): PRE_TRIP (prep plan
+   at home, `pretrip.tsx`), WELCOME_BACK (away ≥7 days), PROGRAM, or MAINTAIN (keep-it mode).
 2. `/today` reads state, fetches live weather in the browser, picks the safest window, runs
-   the engine (safety overlay first), and shows the plan. It saves a tiny `history` entry.
+   the engine (safety overlay first), and shows the plan. It saves a tiny `history` entry and a
+   copy of the view for offline use (`lib/offline.ts`; only reused the same day, same place).
 3. `/log` writes the day's feedback to `localStorage` and advances the day cursor.
 4. Next `/today` replays the logs → new adaptation total → the plan visibly adjusts.
 5. `/plan` projects the whole program forward from the multi-day forecast.
@@ -59,10 +63,18 @@ any CDN.
 
 ```
 app/                      Next.js routes — all Client Components
-  page.tsx                client redirect → /onboarding or /today           [done]
-  onboarding/             goal + origin + location + screening (client form) [done]
+  page.tsx                front page: pitch + quick check; saved plan → /today [done]
+  returning-redirect.tsx  client half of that redirect (soft navigation)
+  check/                  /check page + check-panel.tsx (shared with the front page)
+  onboarding/             3 steps: where+situation / health / confirm goal   [done]
   today/                  MAIN page: responsive — mobile stack + desktop bento [done]
-    page.tsx                mobile layout (<lg) + renders DesktopToday (lg+)
+    page.tsx                phase router + mobile answer-first layout (<lg) + DesktopToday (lg+)
+    answer.tsx              the phone's answer card + Plan/Weather/Progress tabs
+    chrome.tsx              header (units, settings), warning signs, disclaimer
+    status.tsx              offline banner, log-yesterday, program-complete, pre-trip note
+    welcome-back.tsx        after ≥7 days away
+    offline.tsx             no weather and no usable saved plan
+    pretrip.tsx             the at-home prep plan before travelling
     desktop.tsx             sidebar + 12-col bento dashboard (lg+)
     sidebar.tsx             desktop left nav (in-page anchors + settings actions)
     program-calendar.tsx    desktop 7-across day-card grid (ProgramView.days)
@@ -74,7 +86,9 @@ app/                      Next.js routes — all Client Components
   program-list.tsx        "Your program" section + expandable day rows       [done]
   layout.tsx              shell + privacy footer                             [done]
 lib/
-  store.ts                localStorage state + useAppState hook              [done]
+  store.ts                localStorage state + useAppState hook + sign-up hand-off [done]
+  offline.ts              today's saved plan copy (climatize.lastView.v1)
+  goal.ts                 situation → persona, default units, local dates
   client-program.ts       browser builders (today + program), adaptation     [done]
   units.ts                °C/°F display + persona labels                      [done]
   physiology/             pure domain core (+ __tests__/, 51 tests)          [done]
@@ -84,6 +98,8 @@ lib/
     acclimatization.ts      gap, ramp, decay, feedback scoring
     plan-engine.ts          persona-aware plan generator
     heatwave.ts             heatwave mode: detect → prepare (sauna/bath) → cope
+    maintenance.ts          keep-it rhythm after the program, lapse
+    pretrip.ts              pre-trip calendar + bath/sauna dose + gating
   weather/
     open-meteo.ts           geocoding + single & multi-day forecast (browser) [done]
 next.config.ts            output: "export" (static site)                     [done]
@@ -93,7 +109,11 @@ next.config.ts            output: "export" (static site)                     [do
 
 `AppState` = persona · units · origin{label,lat,lon,band,baselineHeatIndexC} ·
 current{label,lat,lon} · screening · tripEndISO · startISO · currentDay ·
-logs{day→feedback} · history{day→{target,intensity,safety,feelsLike}}.
+logs{day→feedback} · history{day→{target,intensity,safety,feelsLike}} · optional:
+arrivalDate (pre-trip, local YYYY-MM-DD) · preTripLog{date→{done,unwell}} · completionAck ·
+resumedDay. Separate keys: `climatize.lastView.v1` (today's plan copy, offline) and, in
+sessionStorage, `climatize.handoff.v1` (the place from the front page, for sign-up). The service
+worker (`public/sw.js`, cache `climatize-v2`) caches the app's own pages and files only.
 
 There is **no server, no database, and no `WeatherSnapshot`/Prisma anymore** (removed in the
 client-side re-architecture — see `decisions.md` D21).

@@ -40,12 +40,28 @@ import {
   type HeatwavePreparePlan,
   type HeatwaveCopePlan,
 } from "./physiology/heatwave";
-import { HEAT_INDEX_BANDS_C, HEATWAVE } from "./physiology/constants";
+import { HEAT_INDEX_BANDS_C, HEATWAVE, PRETRIP } from "./physiology/constants";
 import {
   scoreFeedback,
   updateAdaptationDays,
-  personaRampDays,
+  effectiveRampDays,
 } from "./physiology/acclimatization";
+import {
+  maintenanceStatus,
+  restDayDecays,
+  isLapsed,
+  type MaintenanceStatus,
+} from "./physiology/maintenance";
+import {
+  preTripPlan,
+  preTripDayKind,
+  preTripDoseSessions,
+  preTripSessionsPlanned,
+  type PreTripPlan,
+  type PreTripDayKind,
+  type PreTripCheckIn,
+} from "./physiology/pretrip";
+import { daysUntilDateKey, localDateKey } from "./goal";
 import type { AppState, StoredLog } from "./store";
 import type {
   DailyFeedback,
@@ -85,14 +101,38 @@ function originBaseline(state: AppState): number {
   return ORIGIN_BAND_HEAT_INDEX_C.TEMPERATE;
 }
 
+/** The last program day before `day` with a completed session, or null if none. */
+export function lastSessionBefore(state: AppState, day: number): number | null {
+  let last: number | null = null;
+  for (const [k, log] of Object.entries(state.logs)) {
+    const d = Number(k);
+    if (d < day && log?.completedExposure && (last == null || d > last)) last = d;
+  }
+  return last;
+}
+
+/**
+ * Does day `d` (with no check-in) cost adaptation? During the program, yes — a missed
+ * day decays. After it (keep-it mode) a day inside the planned gap between sessions is a
+ * rest day, not a miss (MAINTAIN); only a longer gap decays.
+ */
+function unloggedDayDecays(state: AppState, d: number, lastSession: number | null): boolean {
+  if (d < programLength(state)) return true;
+  return restDayDecays(lastSession == null ? null : d - lastSession);
+}
+
 /** Replay the logs to get the running adaptation-days total before `uptoDay`. */
 export function adaptationAfter(state: AppState, uptoDay: number): number {
   let a = 0;
+  let lastSession: number | null = null;
   for (let d = 0; d < uptoDay; d++) {
     const log = state.logs[d];
-    a = log
-      ? updateAdaptationDays(a, scoreFeedback(toFeedback(log)).adaptationDelta, 0)
-      : updateAdaptationDays(a, 0, 1); // missed day → decay
+    if (log) {
+      a = updateAdaptationDays(a, scoreFeedback(toFeedback(log)).adaptationDelta, 0);
+      if (log.completedExposure) lastSession = d;
+    } else if (unloggedDayDecays(state, d, lastSession)) {
+      a = updateAdaptationDays(a, 0, 1); // missed day → decay
+    }
   }
   return a;
 }
@@ -115,6 +155,54 @@ export function currentProgramDay(state: AppState): number {
     (startOfDay(new Date()) - startOfDay(new Date(state.startISO))) / 86_400_000,
   );
   return Math.max(0, elapsed + (state.dayOffset ?? 0));
+}
+
+// ---------------------------------------------------------------------------
+// Phases: before the trip, the program, keep-it mode after it, and "welcome back"
+// ---------------------------------------------------------------------------
+
+export type ProgramPhase = "PRE_TRIP" | "WELCOME_BACK" | "PROGRAM" | "MAINTAIN";
+
+/** Pre-trip mode: an arrival date that is still in the future. */
+export function isPreTrip(state: AppState, now = new Date()): boolean {
+  return !!state.arrivalDate && daysUntilDateKey(now, state.arrivalDate) > 0;
+}
+
+/** The latest program day with any sign of use (a shown plan, a check-in, or a resume). */
+export function lastActiveDay(state: AppState): number | null {
+  const days = [...Object.keys(state.history), ...Object.keys(state.logs)]
+    .map(Number)
+    .filter(Number.isFinite);
+  if (state.resumedDay != null) days.push(state.resumedDay);
+  return days.length ? Math.max(...days) : null;
+}
+
+/** Whole days since the app was last used (counted from the start if it never was). */
+export function daysAway(state: AppState): number {
+  const last = lastActiveDay(state);
+  return currentProgramDay(state) - (last ?? 0);
+}
+
+/**
+ * Which screen the day calls for. Heatwave mode is phase-driven by the forecast instead
+ * (no day counter), so it never lapses or finishes.
+ */
+export function programPhase(state: AppState, now = new Date()): ProgramPhase {
+  if (isPreTrip(state, now)) return "PRE_TRIP";
+  if (state.persona !== "HEATWAVE_READY" && isLapsed(daysAway(state))) return "WELCOME_BACK";
+  if (state.persona !== "HEATWAVE_READY" && currentProgramDay(state) >= programLength(state)) {
+    return "MAINTAIN";
+  }
+  return "PROGRAM";
+}
+
+/** Keep-it status for today (null outside keep-it mode), from sessions BEFORE today. */
+export function keepItStatus(state: AppState): (MaintenanceStatus & { daysSinceSession: number | null }) | null {
+  if (programPhase(state) !== "MAINTAIN") return null;
+  const D = currentProgramDay(state);
+  const last = lastSessionBefore(state, D);
+  const since = last == null ? null : D - last;
+  return { ...maintenanceStatus(since), daysSinceSession: since };
 }
 
 /**
@@ -237,6 +325,10 @@ export interface HeatwaveTodayData {
 
 export interface TodayView {
   programDay: number;
+  /** Length of the program in days (the day counter's "of N"). */
+  totalDays: number;
+  /** Keep-it mode status (the program is finished), or null while it runs. */
+  keepIt: (MaintenanceStatus & { daysSinceSession: number | null }) | null;
   plan: DayPlanResult;
   current: HeatConditions;
   currentLabel: string;
@@ -451,6 +543,9 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
   const D = currentProgramDay(state);
   const prior = adaptationAfter(state, Math.max(0, D - 1));
   const yLog = D > 0 ? state.logs[D - 1] : undefined;
+  const yesterdayDecays =
+    D > 0 && !yLog && unloggedDayDecays(state, D - 1, lastSessionBefore(state, D - 1));
+  const keepIt = state.persona === "HEATWAVE_READY" ? null : keepItStatus(state);
 
   const plan = generateDayPlan({
     persona: state.persona,
@@ -460,9 +555,10 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
     originBaselineHeatIndexC: originBaseline(state),
     priorAdaptationDays: prior,
     yesterday: yLog ? toFeedback(yLog) : null,
-    missedDays: D > 0 && !yLog ? 1 : 0,
+    missedDays: yesterdayDecays ? 1 : 0,
     tripDaysRemaining: tripDaysRemaining(state),
     safestWindowLabel: window.label,
+    maintenance: keepIt ? { sessionDue: keepIt.sessionDue, nextSessionInDays: keepIt.nextSessionInDays } : null,
   });
 
   const clothing = clothingGuidance({
@@ -480,6 +576,8 @@ export async function buildTodayView(state: AppState): Promise<TodayView> {
 
   return {
     programDay: D,
+    totalDays: programLength(state),
+    keepIt,
     plan,
     current: mdf.now.conditions,
     currentLabel: state.current.label,
@@ -611,6 +709,10 @@ export interface DayDetail {
 
 export interface ProgramDay {
   programDay: number;
+  /** A day of the program itself, or a keep-it day after it. */
+  kind: "PROGRAM" | "KEEP";
+  /** A planned keep-it rest day (between sessions). */
+  keepRest: boolean;
   state: DayState;
   dateLabel: string;
   minutes: number;
@@ -652,7 +754,7 @@ export interface ProgramView {
 
 const PROJECTED_DAILY_GAIN = 1.0;
 
-function programLength(state: AppState): number {
+export function programLength(state: AppState): number {
   if (state.persona === "VACATIONER") {
     if (state.tripEndISO) {
       const span =
@@ -692,7 +794,8 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
 
   const todayAdaptation = adaptationAfter(state, currentDay);
 
-  const futureSpan = Math.min(16, Math.max(1, totalDays - currentDay));
+  // At least a week ahead, so the 7-day strip stays full even after the program ends.
+  const futureSpan = Math.min(16, Math.max(7, totalDays - currentDay));
   const forecast = await fetchMultiDayForecast(
     state.current.lat,
     state.current.lon,
@@ -709,6 +812,8 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
       const level = h?.safetyLevel ?? "NORMAL";
       days.push({
         programDay: d,
+        kind: "PROGRAM",
+        keepRest: false,
         state: "PAST",
         dateLabel: `Day ${d + 1}`,
         minutes: h?.targetMinutes ?? 0,
@@ -750,6 +855,8 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
 
     days.push({
       programDay: d,
+      kind: "PROGRAM",
+      keepRest: false,
       state: offset === 0 ? "TODAY" : "FUTURE",
       dateLabel: beyondForecast ? `Day ${d + 1}` : fmtDateLabel(fday.date),
       minutes: plan.exposureMinutesTarget,
@@ -771,11 +878,62 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
     });
   }
 
-  const rampDays = personaRampDays(persona);
+  // Keep-it mode: the next week of sessions and rest days, projected as if each due
+  // session is done (a session the weather or screening blocks stays due the next day).
+  if (currentDay >= totalDays) {
+    let lastSession = lastSessionBefore(state, currentDay);
+    for (let offset = 0; offset < Math.min(7, forecast.days.length); offset++) {
+      const d = currentDay + offset;
+      const fday = forecast.days[offset];
+      const dayWindow = offset === 0 ? pickUpcomingWindow(forecast, tighten) : fday.safeWindow;
+      const status = maintenanceStatus(lastSession == null ? null : d - lastSession);
+      const cond = dayWindow.point.conditions;
+      const plan = generateDayPlan({
+        persona,
+        conditions: cond,
+        currentHeatIndexForGapC: fday.peak.heatIndexC,
+        screening: state.screening,
+        originBaselineHeatIndexC: origin,
+        priorAdaptationDays: todayAdaptation,
+        safestWindowLabel: dayWindow.label,
+        maintenance: { sessionDue: status.sessionDue, nextSessionInDays: status.nextSessionInDays },
+      });
+      if (status.sessionDue && plan.exposureMinutesTarget > 0) lastSession = d;
+      days.push({
+        programDay: d,
+        kind: "KEEP",
+        keepRest: !status.sessionDue,
+        state: offset === 0 ? "TODAY" : "FUTURE",
+        dateLabel: fmtDateLabel(fday.date),
+        minutes: plan.exposureMinutesTarget,
+        intensity: plan.intensity,
+        safetyLevel: plan.safetyLevel,
+        outlook: outlookFrom(evaluateEnvironment(cond, tighten).level),
+        goodWindows: offset === 0 ? findUpcomingGoodWindows(forecast, tighten) : fday.goodWindows,
+        feelsLikeC: fday.peak.heatIndexC,
+        beyondForecast: false,
+        completed: null,
+        feltOverall: null,
+        detail: {
+          headline: plan.headline,
+          steps: plan.steps,
+          hydration: plan.hydration,
+          rationale: plan.rationale,
+          cautions: plan.cautions,
+        },
+      });
+    }
+  }
+
+  // The ring uses the same gap-stretched ramp as the daily dose (today's gap), so
+  // "fully adapted" and "the dose has stopped climbing" happen on the same day.
+  const rampDays = effectiveRampDays(persona, forecast.days[0].peak.heatIndexC - origin);
   const adaptationPct = Math.round(Math.min(1, todayAdaptation / rampDays) * 100);
 
-  // Ring stats, all from real state / forecast.
-  const daysLogged = Object.values(state.logs).filter((l) => l?.completedExposure).length;
+  // Ring stats, all from real state / forecast. "Days done" counts the program's own days.
+  const daysLogged = Object.entries(state.logs).filter(
+    ([k, l]) => Number(k) < totalDays && l?.completedExposure,
+  ).length;
   let heatDoseMinutes = 0;
   for (let d = 0; d < currentDay; d++) {
     if (state.logs[d]?.completedExposure) heatDoseMinutes += state.history[d]?.targetMinutes ?? 0;
@@ -812,5 +970,147 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
     units: state.units,
     currentLabel: state.current.label,
     days,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Pre-trip (preparing at home before travelling somewhere hot)
+// ---------------------------------------------------------------------------
+
+export interface PreTripScheduleDay {
+  dateKey: string; // local YYYY-MM-DD
+  label: string; // "Tue 9"
+  daysToArrival: number;
+  kind: PreTripDayKind;
+  checkIn: PreTripCheckIn | null;
+  isToday: boolean;
+}
+
+export interface PreTripView {
+  daysToArrival: number;
+  arrivalLabel: string; // "Sun, Dec 20"
+  destinationLabel: string;
+  homeLabel: string;
+  homeNow: { tempC: number; feelsC: number } | null;
+  /** Expected peak feels-like at the destination around arrival (°C), or null if unknown. */
+  destinationPeakC: number | null;
+  /** Where that number came from: the live forecast, or the usual for that date. */
+  destinationSource: "FORECAST" | "SEASONAL" | null;
+  homeBaselineC: number;
+  plan: PreTripPlan;
+  todayKey: string;
+  checkedInToday: PreTripCheckIn | null;
+  sessionsDone: number; // sessions ticked off (done) so far
+  sessionsPlanned: number;
+  schedule: PreTripScheduleDay[];
+  /** The plan that starts on arrival. */
+  persona: Persona;
+  units: Units;
+}
+
+function dateFromKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/**
+ * What the destination should feel like around arrival: the live forecast when arrival is
+ * inside its horizon (max peak of the arrival day and the day after), otherwise the usual
+ * peak for that date from past years (ERA5). Both best-effort; null if neither answers.
+ */
+async function destinationPeakAround(
+  lat: number,
+  lon: number,
+  daysToArrival: number,
+): Promise<{ peakC: number; source: "FORECAST" | "SEASONAL" } | null> {
+  if (daysToArrival <= 14) {
+    try {
+      const mdf = await fetchMultiDayForecast(lat, lon, Math.min(16, daysToArrival + 2), 0);
+      const around = mdf.days.slice(daysToArrival, daysToArrival + 2);
+      if (around.length > 0) {
+        return { peakC: Math.max(...around.map((d) => d.peak.heatIndexC)), source: "FORECAST" };
+      }
+    } catch {
+      // fall through to the seasonal normal
+    }
+  }
+  const arrival = new Date();
+  arrival.setDate(arrival.getDate() + daysToArrival);
+  const normal = await fetchSeasonalNormalC(lat, lon, 5, arrival).catch(() => null);
+  return normal == null ? null : { peakC: normal, source: "SEASONAL" };
+}
+
+/**
+ * The pre-trip screen's data. Works offline too: the plan needs no live weather (the
+ * sessions are a bath or sauna at home), so a failed fetch just leaves the destination's
+ * expected heat unknown.
+ */
+export async function buildPreTripView(state: AppState, now = new Date()): Promise<PreTripView> {
+  const arrivalKey = state.arrivalDate!;
+  const daysToArrival = daysUntilDateKey(now, arrivalKey);
+  const todayKey = localDateKey(now);
+  const log = state.preTripLog ?? {};
+
+  const [dest, homeNow] = await Promise.all([
+    destinationPeakAround(state.current.lat, state.current.lon, daysToArrival).catch(() => null),
+    state.origin.lat != null && state.origin.lon != null
+      ? fetchCurrentConditions(state.origin.lat, state.origin.lon).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  // Check-ins inside the prep window, oldest first; "unwell recently" = today or yesterday.
+  const entries = Object.entries(log).sort(([a], [b]) => a.localeCompare(b));
+  const checkIns = entries.map(([, c]) => c);
+  const yesterdayKey = localDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const unwellRecently = !!(log[todayKey]?.unwell || log[yesterdayKey]?.unwell);
+
+  const plan = preTripPlan({
+    daysToArrival,
+    destinationLabel: state.current.label,
+    destinationPeakC: dest?.peakC ?? null,
+    homeBaselineC: originBaseline(state),
+    screening: state.screening,
+    doseSessions: preTripDoseSessions(checkIns),
+    unwellRecently,
+  });
+
+  // The schedule: the whole prep window up to arrival — past days show their check-ins,
+  // and before the window opens it's a preview of what's coming.
+  const schedule: PreTripScheduleDay[] = [];
+  for (let d = PRETRIP.windowDays; d >= 0; d--) {
+    const date = dateFromKey(arrivalKey);
+    date.setDate(date.getDate() - d);
+    const key = localDateKey(date);
+    schedule.push({
+      dateKey: key,
+      label: `${date.toLocaleDateString("en-US", { weekday: "short" })} ${date.getDate()}`,
+      daysToArrival: d,
+      kind: preTripDayKind(d),
+      checkIn: log[key] ?? null,
+      isToday: key === todayKey,
+    });
+  }
+
+  return {
+    daysToArrival,
+    arrivalLabel: dateFromKey(arrivalKey).toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    }),
+    destinationLabel: state.current.label,
+    homeLabel: state.origin.label,
+    homeNow: homeNow ? { tempC: homeNow.tempC, feelsC: homeNow.apparentTempC } : null,
+    destinationPeakC: dest?.peakC ?? null,
+    destinationSource: dest?.source ?? null,
+    homeBaselineC: originBaseline(state),
+    plan,
+    todayKey,
+    checkedInToday: log[todayKey] ?? null,
+    sessionsDone: checkIns.filter((c) => c.done).length,
+    sessionsPlanned: preTripSessionsPlanned(),
+    schedule,
+    persona: state.persona,
+    units: state.units,
   };
 }

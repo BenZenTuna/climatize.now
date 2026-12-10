@@ -36,7 +36,7 @@ function DayCard({ d, startISO, units }: { d: ProgramDay; startISO: string; unit
     >
       <div className="flex items-baseline justify-between">
         <span className="text-[13px] font-bold" style={{ color: isToday ? "#ea580c" : "#1c1917" }}>
-          Day {d.programDay + 1}
+          {d.kind === "KEEP" ? "Keep" : `Day ${d.programDay + 1}`}
         </span>
         <span className="font-mono text-[9.5px] text-[#a8a29e]">{shortDate(startISO, d.programDay)}</span>
       </div>
@@ -69,9 +69,15 @@ export function ProgramCalendar({ view, startISO, units }: { view: ProgramView; 
   return (
     <section className={DC_CARD}>
       <div className="flex items-baseline justify-between">
-        <span className={DC_MONO_HEAD}>Your {view.totalDays}-day program</span>
+        <span className={DC_MONO_HEAD}>
+          {view.currentDay >= view.totalDays
+            ? `Your ${view.totalDays}-day program ✓ — and the week ahead`
+            : `Your ${view.totalDays}-day program`}
+        </span>
         <span className="text-[11px] text-[#a8a29e]">
-          Future days are projected — they shift with your progress &amp; the live weather.
+          {view.currentDay >= view.totalDays
+            ? "Keep it with a session every 2–3 days — the coming days are projected."
+            : "Future days are projected — they shift with your progress & the live weather."}
         </span>
       </div>
       <div className="mt-3.5 grid grid-cols-7 gap-2.5">

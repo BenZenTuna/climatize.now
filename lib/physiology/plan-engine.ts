@@ -43,6 +43,13 @@ export interface PlanInput {
   tripDaysRemaining?: number | null;
   /** Safest time-of-day window label, from the weather layer (Phase 2). */
   safestWindowLabel?: string;
+  /**
+   * Set once the program is finished ("keep it" mode). Sessions then come every 2–3
+   * days instead of daily: on a day that isn't due the engine returns a rest day (it
+   * only ever LOWERS exposure, so the safety overlay above is never bypassed), and a
+   * due session is worded as keeping the tolerance rather than building it.
+   */
+  maintenance?: { sessionDue: boolean; nextSessionInDays: number } | null;
 }
 
 const INTENSITY_ORDER: Intensity[] = ["REST", "LIGHT", "MODERATE"];
@@ -119,6 +126,11 @@ export function generateDayPlan(input: PlanInput): DayPlanResult {
     return standDownPlan(input, safety, gapC, dayPeakHeatIndexC, adaptationDays, adjustment, window);
   }
 
+  // --- Keep-it mode, between sessions: a planned rest day. ---
+  if (input.maintenance && !input.maintenance.sessionDue) {
+    return maintenanceRestPlan(input.maintenance.nextSessionInDays, safety, gapC, adaptationDays, adjustment, window);
+  }
+
   // --- Otherwise, build from the ramp, then apply caps ---
   let minutes = rampTargetMinutes(persona, adaptationDays, gapC);
   let intensity = pickIntensity(persona, adaptationDays, gapC);
@@ -150,7 +162,8 @@ export function generateDayPlan(input: PlanInput): DayPlanResult {
 
   minutes = Math.max(0, minutes);
 
-  const headline = buildHeadline(safety.level, minutes, intensity, persona);
+  const keeping = !!input.maintenance;
+  const headline = buildHeadline(safety.level, minutes, intensity, persona, keeping);
   const steps = buildSteps(persona, minutes, intensity, safety.level, safety.riskTier, window);
   const cautions = buildCautions(safety, persona, windowShort);
   const rationale = buildRationale({
@@ -164,6 +177,7 @@ export function generateDayPlan(input: PlanInput): DayPlanResult {
     intensity,
     window,
     tripDaysRemaining: input.tripDaysRemaining ?? null,
+    keeping,
   });
 
   return {
@@ -300,11 +314,51 @@ function standDownPlan(
   };
 }
 
+/**
+ * Keep-it mode, on a day between sessions: rest. The adaptation holds over a planned
+ * gap (MAINTAIN), so there's nothing to gain from heat today. Exposure is 0 — always on
+ * the safe side of whatever the overlay would allow.
+ */
+function maintenanceRestPlan(
+  nextSessionInDays: number,
+  safety: ReturnType<typeof assessSafety>,
+  gapC: number,
+  adaptationDays: number,
+  adjustment: Adjustment | null,
+  window: string,
+): DayPlanResult {
+  const next = nextSessionInDays <= 1 ? "tomorrow" : `in ${nextSessionInDays} days`;
+  return {
+    safetyLevel: safety.level,
+    riskTier: safety.riskTier,
+    exposureMinutesTarget: 0,
+    intensity: "REST",
+    timeWindow: window,
+    headline: `Rest day — your heat tolerance holds. Next keep-it session ${next}.`,
+    steps: [
+      "No heat session today — a day off between sessions doesn't cost you anything.",
+      "Stay active in the cooler hours if you like; just don't go seeking heat.",
+      "Keep drinking through the day — pale-yellow urine is the target.",
+      `Your next keep-it session is ${next}.`,
+    ],
+    hydration: "Drink to thirst through the day — pale-yellow urine is the target.",
+    cautions: [],
+    recognition: RECOGNITION,
+    rationale:
+      "You've finished the program. Heat tolerance fades slowly without heat, but a session every 2–3 days holds it — so today is a planned rest day, not a missed one.",
+    adjustmentFromYesterday: adjustment,
+    disclaimer: DISCLAIMER,
+    gapC,
+    adaptationDays,
+  };
+}
+
 function buildHeadline(
   level: string,
   minutes: number,
   intensity: Intensity,
   persona: Persona,
+  keeping = false,
 ): string {
   if (minutes <= 0) {
     return "Rest and recover today — no heat exposure.";
@@ -316,8 +370,9 @@ function buildHeadline(
         ? "light–moderate activity in the heat"
         : "light activity in the heat";
   const prefix = level === "CAUTION" ? "Go gently today: " : "Today: ";
-  const goal =
-    persona === "LEARN_TO_SWEAT"
+  const goal = keeping
+    ? "to keep the heat tolerance you've built"
+    : persona === "LEARN_TO_SWEAT"
       ? "to wake up your sweat response"
       : persona === "VACATIONER"
         ? "to feel more functional in the heat"
@@ -420,6 +475,7 @@ function buildRationale(args: {
   intensity: Intensity;
   window: string;
   tripDaysRemaining: number | null;
+  keeping?: boolean;
 }): string {
   const gap = Math.round(args.gapC);
   const gapPhrase =
@@ -429,8 +485,9 @@ function buildRationale(args: {
         ? `Where you are now feels about ${gap}°C hotter than your baseline, so there's real adapting to do.`
         : "The heat here is close to what your body is already used to, so only a light nudge is needed.";
 
-  const personaPhrase =
-    args.persona === "ACCLIMATIZER"
+  const personaPhrase = args.keeping
+    ? "You've finished the program — now a session every 2–3 days keeps what you built."
+    : args.persona === "ACCLIMATIZER"
       ? "We build tolerance over about two weeks, with most of the gains in the first week."
       : args.persona === "LEARN_TO_SWEAT"
         ? "We're gently retraining your sweat response, so even modest warmth with light activity helps — and we ramp slowly."

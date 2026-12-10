@@ -66,6 +66,8 @@ export function DesktopToday({
   setUnits,
   loggedToday,
   onStartOver,
+  dayLabel,
+  status,
 }: {
   v: TodayView;
   p: ProgramView;
@@ -74,6 +76,10 @@ export function DesktopToday({
   setUnits: (u: Units) => void;
   loggedToday: boolean;
   onStartOver: () => void;
+  /** "Day 6 of 14 · your program", or the keep-it label once it's done. */
+  dayLabel: string;
+  /** Status cards (offline, finished, log yesterday…) shown above the grid. */
+  status?: React.ReactNode;
 }) {
   const { plan } = v;
   const trend = `${p.trend7Pct >= 0 ? "+" : ""}${p.trend7Pct}%`;
@@ -133,7 +139,7 @@ export function DesktopToday({
           <header className="flex flex-wrap items-start justify-between gap-5">
             <div>
               <div className="font-mono text-[11px] uppercase tracking-[.16em] text-[#b45309]">
-                Day {v.programDay + 1} of {p.totalDays} · your program
+                {dayLabel}
               </div>
               <div className="mt-1.5 flex items-center gap-[9px] text-[30px] font-bold tracking-[-.025em]">
                 <MapPin className="h-6 w-6 shrink-0 text-[#f97316]" />
@@ -191,6 +197,8 @@ export function DesktopToday({
             <OriginStrip origin={v.originInfo} hereTempC={v.current.tempC} units={units} className="mt-4" />
           )}
 
+          {status && <div className="mt-4 grid max-w-[760px] gap-3">{status}</div>}
+
           {/* ── BENTO GRID ── */}
           <div className="mt-[22px] grid grid-cols-12 items-start gap-4">
 
@@ -245,7 +253,7 @@ export function DesktopToday({
                     </svg>
                     Today&apos;s plan
                   </span>
-                  {plan.adjustmentFromYesterday && (
+                  {plan.adjustmentFromYesterday && !v.keepIt && (
                     <span
                       className="whitespace-nowrap rounded-full px-[9px] py-[3px] text-[11px] font-bold"
                       style={{ background: ADJUST[plan.adjustmentFromYesterday].bg, color: ADJUST[plan.adjustmentFromYesterday].ink }}
@@ -255,7 +263,7 @@ export function DesktopToday({
                   )}
                 </div>
                 <h2 className="mt-2.5 text-[23px] font-bold leading-[1.22] tracking-[-.015em] text-stone-900">{plan.headline}</h2>
-                {plan.adjustmentFromYesterday && v.yesterdayTargetMinutes != null && (
+                {plan.adjustmentFromYesterday && !v.keepIt && v.yesterdayTargetMinutes != null && (
                   <p className="mt-1 text-[12.5px] text-[#a8a29e]">
                     Yesterday {v.yesterdayTargetMinutes} min → <strong className="text-[#57534e]">{plan.exposureMinutesTarget} min</strong> today.
                   </p>
@@ -474,7 +482,7 @@ export function DesktopToday({
             <section id="adaptation" className={`col-span-12 scroll-mt-6 ${DC_CARD}`}>
               <div className="flex items-baseline justify-between">
                 <span className={DC_MONO_HEAD}>Adaptation &amp; progress</span>
-                <span className="font-mono text-[10.5px] text-[#a8a29e]">Day {v.programDay + 1} / {p.totalDays}</span>
+                <span className="font-mono text-[10.5px] text-[#a8a29e]">{v.keepIt ? "Program complete ✓" : `Day ${v.programDay + 1} / ${p.totalDays}`}</span>
               </div>
               <div className="mt-2 grid items-center gap-[22px]" style={{ gridTemplateColumns: "190px 250px 1fr" }}>
                 {/* Ring */}
@@ -497,7 +505,9 @@ export function DesktopToday({
                     ))}
                   </div>
                   <div className="mt-2.5 rounded-xl border border-[#fde6cf] bg-[#fff7ed] px-3 py-2.5 text-[12px] leading-[1.45] text-[#9a3412]">
-                    Retention holds while you keep showing up — a missed day nudges this back down.
+                    {v.keepIt
+                      ? "A session every 2–3 days keeps this — a longer gap nudges it back down."
+                      : "Retention holds while you keep showing up — a missed day nudges this back down."}
                   </div>
                 </div>
                 {/* Sparklines */}

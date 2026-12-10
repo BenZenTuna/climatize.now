@@ -103,6 +103,7 @@ export function AdaptationRing({
   fullAdaptLabel,
   trend7Pct,
   stacked = false,
+  done = false,
 }: {
   pct: number;
   daysLogged: number;
@@ -113,6 +114,8 @@ export function AdaptationRing({
   trend7Pct: number;
   /** Desktop bento layout: ring centered above a boxed 2×2 stat grid. */
   stacked?: boolean;
+  /** The program is finished (keep-it mode). */
+  done?: boolean;
 }) {
   const trend = `${trend7Pct >= 0 ? "+" : ""}${trend7Pct}%`;
   const trendClass = trend7Pct > 0 ? "text-emerald-600" : trend7Pct < 0 ? "text-amber-600" : "text-stone-400";
@@ -121,7 +124,7 @@ export function AdaptationRing({
       <div className="flex items-center justify-between">
         <span className={MONO_HEAD}>Adaptation</span>
         <span className="font-mono text-[10.5px] text-[#a8a29e]">
-          Day {currentDay + 1} / {totalDays}
+          {done ? "Program complete ✓" : `Day ${currentDay + 1} / ${totalDays}`}
         </span>
       </div>
       {stacked ? (
@@ -150,7 +153,9 @@ export function AdaptationRing({
         </div>
       )}
       <div className="mt-3 rounded-xl border border-[#fde6cf] bg-[#fff7ed] px-3 py-2.5 text-[12px] leading-[1.45] text-[#9a3412]">
-        Retention holds while you keep showing up — a missed day nudges this back down.
+        {done
+          ? "A session every 2–3 days keeps this — a longer gap nudges it back down."
+          : "Retention holds while you keep showing up — a missed day nudges this back down."}
       </div>
     </section>
   );

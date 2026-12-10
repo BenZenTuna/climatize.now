@@ -16,6 +16,10 @@ constants. **Before this is ever used by real people, a clinician should sanity-
 them.** Not a blocker for the prototype. (2026-07-04: this now also covers
 `HEAT_STIMULUS_FLOOR_C` = 26.7°C / 80°F — the day-peak "feels-like" below which the heat
 programme stands down as "not enough heat to train"; see decisions D39.)
+(2026-12-08: and the new modes' numbers — keep-it `MAINTAIN` (a session every 2 days, decay after a
+3-day gap, "welcome back" after 7) and pre-trip `PRETRIP` (14-day window, 40°C bath 15→40 min or
+sauna 8→20 min, 38°C and ×0.7 for elevated risk, withheld for high risk, 2 rest days after feeling
+unwell); see D44 and D49.)
 
 ### Q2a — Hosting & domain (now that it's a static site)
 **Resolved direction:** public, worldwide, **anonymous, no logins, no data collection** →
@@ -38,6 +42,8 @@ I'll adjust the model.
 ### Q4 — Units default
 Showing °C with a one-tap °F toggle. If your users are mostly US-based, I can default the
 toggle to °F. (Trivial to change.)
+2026-12-08: sign-up now picks the default from the browser's language (en-US and the other °F
+countries → °F, everyone else → °C); still one tap to change. Close this if that's what you want.
 
 ### Q5 — Should self-reported sweat response feed the daily adjustment?
 The daily check-in already asks how your sweat response felt (barely → quick & free), but the

@@ -20,8 +20,52 @@ function intensityWord(i: Intensity): string {
   return i === "REST" ? "passive" : i === "MODERATE" ? "light–moderate" : "light";
 }
 
+function Legend() {
+  return (
+    <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-[#78716c]">
+      {Object.values(OUTLOOK).map((o) => (
+        <span key={o.label} className="flex items-center gap-1">
+          <span className={`h-2 w-2 rounded-full ${o.dot}`} />
+          {o.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** "Your program": the rest of the days (today is shown in full above; the ring covers adaptation). */
 export function ProgramSection({ view, units }: { view: ProgramView; units: Units }) {
+  // After the program: the coming keep-it week first, the finished program folded away.
+  if (view.currentDay >= view.totalDays) {
+    const keep = view.days.filter((d) => d.kind === "KEEP" && d.state !== "TODAY");
+    const done = view.days.filter((d) => d.kind === "PROGRAM");
+    return (
+      <section className={DC_CARD}>
+        <span className={DC_MONO_HEAD}>Coming up — keep it going</span>
+        <p className="mt-1.5 text-[12px] leading-[1.45] text-[#a8a29e]">
+          A session every 2–3 days holds your heat tolerance. Projected from the forecast — tap any day
+          for its plan.
+        </p>
+        <ol className="mt-3 space-y-2">
+          {keep.map((d) => (
+            <DayRow key={d.programDay} d={d} units={units} />
+          ))}
+        </ol>
+        <details className="mt-3 rounded-2xl border border-slate-100 bg-white/60 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+            Your {view.totalDays}-day program ✓
+          </summary>
+          <ol className="mt-2 space-y-2 pb-1">
+            {done.map((d) => (
+              <DayRow key={d.programDay} d={d} units={units} />
+            ))}
+          </ol>
+        </details>
+        <Legend />
+      </section>
+    );
+  }
+
   const days = view.days.filter((d) => d.state !== "TODAY");
   if (days.length === 0) return null;
 
@@ -39,14 +83,7 @@ export function ProgramSection({ view, units }: { view: ProgramView; units: Unit
         ))}
       </ol>
 
-      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-[#78716c]">
-        {Object.values(OUTLOOK).map((o) => (
-          <span key={o.label} className="flex items-center gap-1">
-            <span className={`h-2 w-2 rounded-full ${o.dot}`} />
-            {o.label}
-          </span>
-        ))}
-      </div>
+      <Legend />
     </section>
   );
 }
@@ -63,7 +100,9 @@ function DayRow({ d, units }: { d: ProgramDay; units: Units }) {
         : "Skipped"
       : d.minutes > 0
         ? `${d.minutes} min · ${intensityWord(d.intensity)}`
-        : d.safetyLevel === "HARD_STOP"
+        : d.keepRest
+          ? "Rest day"
+          : d.safetyLevel === "HARD_STOP"
           ? "Rest / shelter"
           : "No heat needed — too cool";
 

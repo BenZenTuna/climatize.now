@@ -308,11 +308,13 @@ export async function fetchSeasonalNormalC(
   latitude: number,
   longitude: number,
   years = 5,
+  /** The calendar date to centre the window on (default today) — pre-trip asks about arrival. */
+  around: Date = new Date(),
 ): Promise<number | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
-    const now = new Date();
+    const now = around;
     const reqs = Array.from({ length: years }, (_, i) => {
       const center = new Date(now.getFullYear() - (i + 1), now.getMonth(), now.getDate());
       const start = new Date(center);

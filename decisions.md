@@ -942,3 +942,55 @@ two-line swap in `buildHeatCurve`. The safety overlay, plan engine, acclimatizat
 the recommended-window logic are untouched. 144 tests (+2 in `windows.test.ts`: across-midnight shading
 and all-hard-stop → no shading) + tsc + static export clean. Thresholds still pending clinician review
 (Q1). **Not committed — owner runs /save.** Redeploy (static export) to ship.
+
+## 2026-12-08 — Life after the program, offline, catch-up logging, answer-first, new front door, pre-trip
+
+**D44 — After the program the app switches to "keep-it" mode; after a long absence it asks what's
+true now instead of carrying on.** Heat adaptation decays over ~2–4 weeks without heat but a session
+every 2–3 days holds most of it (Pandolf 1998; Daanen, Racinais & Périard 2018). So from the day after
+the last program day (`programPhase` = MAINTAIN): a session is due when ≥2 days have passed since the
+last completed one (`MAINTAIN.sessionEveryDays`), otherwise the plan is a rest day; an unlogged day
+inside a gap < 3 days (`decayAfterGapDays`) does not decay. Rest days only ever LOWER exposure, and the
+engine checks hard stop and stand-down before the rest-day branch, so the safety overlay still wins.
+Away ≥7 days (`lapseDays`, counted from the last day with a history entry, log or resume) →
+WELCOME_BACK; heatwave mode never lapses or finishes. The progress ring now uses the same stretched
+ramp as the dose (`effectiveRampDays`), so "fully adapted" can't come before the doses stop rising.
+Constants pending clinician review (Q1).
+
+**D45 — Offline, only TODAY's saved plan for the SAME place may stand in; anything older withholds
+heat exposure.** Each successful Today saves a copy of the view on the device (`climatize.lastView.v1`).
+Without weather the app shows that copy, marked with the time it was saved, only if its date and place
+match; otherwise it shows no session, cooling basics and the warning signs. Reason: an old plan was
+cleared against old weather; reusing it would bypass the overlay — the same fail-safe as D40. The
+service worker precaches the core pages and their static files (app code only; nothing personal) and
+never answers a page with a different page.
+
+**D46 — A forgotten check-in can be filled in the next day.** Only yesterday (the plan replays from
+logs, so older edits would rewrite history the user already acted on). One-tap presets map to the
+existing feedback scale: felt good = completed, feeling 4; it was hard = completed, feeling 2,
+exertion 4 (scores as strain → today eases); skipped = not completed (hold). Symptoms need the full
+form (`/log?day=yesterday`), so the quick path can never hide a red flag.
+
+**D47 — On phones, Today leads with the answer.** One card with verdict, headline, minutes,
+intensity and the cooler windows, then tabs (Plan / Weather / Progress). The warning signs are outside
+the tabs and always visible; the disclaimer stays. Desktop keeps the bento (it already led with the
+plan).
+
+**D48 — The front page shows value before sign-up, and sign-up works the goal out.** `/` is a static
+page with the quick check embedded; a saved plan redirects to `/today` before paint (inline script +
+client fallback). The checked place is handed to sign-up through sessionStorage (this tab only; not
+the URL, which analytics could record). Sign-up is three steps — Where / Health / Confirm — and the
+persona is derived from the situation (`lib/goal.ts`: live here → heatwave mode; moved/staying 2+
+weeks → acclimatize; short trip → trip plan; travelling soon → pre-trip, then trip or acclimatize by
+stay length), changeable on the confirm step. Units default from the browser language (US etc. → °F).
+The disclaimer text and the acknowledgement are unchanged.
+
+**D49 — Pre-trip is a phase before the program, not a new persona.** `arrivalDate` (local date) on
+the state; `startISO` = arrival day, so the program starts by itself on arrival. Prep reuses the
+heatwave PREPARE protocol (hot bath ~40°C or sauna after easy exercise; Zurawlew 2016, Scoon 2007,
+Racinais 2015 consensus) and `assessScreening` unchanged: elevated risk → shorter and 38°C, high risk
+→ withheld with "talk to a clinician", unwell → two rest days. Calendar: inside 14 days, alternate
+days 14–8, daily 7–2, rest the day before travel. No dose credit carries into the arrival plan — it
+still starts gently (a bath is not the destination's heat); only a note says the prep should help.
+No prep is suggested when the destination isn't meaningfully hotter (gap < 4°C or below the stimulus
+floor).

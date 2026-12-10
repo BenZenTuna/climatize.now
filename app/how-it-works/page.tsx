@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Brand } from "@/app/brand";
-import { Thermometer, Droplet, ShieldCheck, Activity, Sparkle, Home, Sun } from "@/app/icons";
+import { Thermometer, Droplet, ShieldCheck, Activity, Sparkle, Home, Sun, MapPin } from "@/app/icons";
 
 export const metadata: Metadata = {
   title: "How climatize.now works — the science",
@@ -39,6 +39,11 @@ const SRC = {
   fanModelling: "https://doi.org/10.1016/S2542-5196(21)00136-4",
   cdcHeat: "https://www.cdc.gov/heat-health/about/index.html",
   whoHeat: "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health",
+  pandolf: "https://doi.org/10.1055/s-2007-971985",
+  daanen: "https://doi.org/10.1007/s40279-017-0808-x",
+  racinais: "https://doi.org/10.1136/bjsports-2015-094915",
+  zurawlew: "https://doi.org/10.1111/sms.12638",
+  scoon: "https://doi.org/10.1016/j.jsams.2006.06.009",
   epaAqi: "https://www.airnow.gov/aqi/aqi-basics/",
   whoUv: "https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-uv-index",
   era5: "https://open-meteo.com/en/docs/historical-weather-api",
@@ -249,7 +254,7 @@ export default function HowItWorks() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Adapt to a hotter place — <strong>75 min</strong>, ramped over ~8 days.</li>
             <li>Restore my sweat response — <strong>60 min</strong>, ramped over ~14 days.</li>
-            <li>Salvage a hot trip — <strong>35 min</strong>, ramped over ~4 days.</li>
+            <li>Make the most of a short trip — <strong>35 min</strong>, ramped over ~4 days.</li>
           </ul>
           <p className="mt-1.5">
             A bigger gap starts you lower and climbs more slowly. A &quot;gap penalty&quot; slides from
@@ -302,6 +307,36 @@ export default function HowItWorks() {
             Because feels-like 38°C is in the caution band, the overlay trims it to 25 minutes of light
             activity in the coolest window — and if the wet-bulb reads 28°C it becomes a rest-and-cool
             day instead, whatever your goal.
+          </p>
+        </Section>
+
+        <Section icon={<MapPin className="h-5 w-5" />} title="Before you travel, after the program, and offline">
+          <p>
+            <strong>Before you travel.</strong> Tell it you&apos;re &quot;not there yet&quot; and when
+            you arrive, and the two weeks before become an at-home prep plan: a warm bath (about
+            40°C, building from 15 to 40 minutes) or a sauna after exercise — every other day at
+            first, daily in the last week, then a rest day before you travel. Repeated passive heat
+            like this{" "}
+            <Src href={SRC.zurawlew}>starts the same adaptations</Src> the{" "}
+            <Src href={SRC.racinais}>consensus guidance</Src> recommends building before going
+            somewhere hot. Your health answers gate it exactly as they gate the main plan, and a
+            session that left you unwell means two rest days. On arrival day the normal plan takes
+            over — still starting gently, because real heat is a bigger load than a bath.
+          </p>
+          <p>
+            <strong>After the program.</strong> Heat adaptation{" "}
+            <Src href={SRC.daanen}>fades over a few weeks without heat</Src>, but{" "}
+            <Src href={SRC.pandolf}>a session every two to three days</Src> holds most of it. So once
+            the program ends, the plan switches to that rhythm: a keep-it session when one is due,
+            rest days in between that don&apos;t count against you. Away for a week or more? You&apos;re
+            asked what&apos;s true now — start fresh, update your details, or pick up where you were.
+          </p>
+          <p>
+            <strong>Offline.</strong> If the weather can&apos;t be read, you see the plan saved earlier
+            the same day for the same place, clearly marked with the time it was saved. An older plan
+            is never reused as today&apos;s — without today&apos;s weather the safety checks can&apos;t
+            run, so no heat session is suggested until the weather is back. The warning signs are
+            always there.
           </p>
         </Section>
 
@@ -358,6 +393,19 @@ export default function HowItWorks() {
             <li>
               Warm-night (&quot;tropical night&quot;) heat-mortality and sleep-in-heat literature —
               overnight cooling and recovery.
+            </li>
+            <li>
+              <Src href={SRC.pandolf}>Pandolf (1998)</Src>, &quot;Time course of heat acclimation and its
+              decay,&quot; Int. J. Sports Med.; <Src href={SRC.daanen}>Daanen, Racinais &amp; Périard
+              (2018)</Src>, &quot;Heat acclimation decay and re-induction,&quot; Sports Med. — the keep-it
+              rhythm.
+            </li>
+            <li>
+              <Src href={SRC.racinais}>Racinais et al. (2015)</Src>, consensus recommendations on training
+              and competing in the heat, Br. J. Sports Med.; <Src href={SRC.zurawlew}>Zurawlew et al.
+              (2016)</Src>, post-exercise hot-water immersion, Scand. J. Med. Sci. Sports;{" "}
+              <Src href={SRC.scoon}>Scoon et al. (2007)</Src>, post-exercise sauna bathing, J. Sci. Med.
+              Sport — the pre-trip prep.
             </li>
             <li>
               <Src href={SRC.epaAqi}>US EPA Air Quality Index (AQI) Basics</Src> and{" "}

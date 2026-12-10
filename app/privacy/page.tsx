@@ -38,6 +38,11 @@ export default function Privacy() {
               never sent to or kept on any server.
             </li>
             <li>
+              To keep working without a connection, the app also keeps <strong>a copy of today&apos;s
+              plan</strong> in the same browser storage, and the browser keeps the app&apos;s own pages
+              and code. Nothing of yours is sent anywhere for this.
+            </li>
+            <li>
               Live weather is fetched <strong>directly by your browser</strong> from Open-Meteo, so
               even your location never passes through us.
             </li>

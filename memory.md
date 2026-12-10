@@ -5,6 +5,104 @@ Newest entry at the top.
 
 ---
 
+## 2026-12-08 — Built suggestions 1, 2, 3, 4, 7, 8 from the review (keep-it, offline, log yesterday, answer-first, front page + 3-step sign-up, pre-trip)
+
+Owner asked to build six of the nine review suggestions. All six are in; **not committed — owner runs
+/save**, then redeploy (static export). 169 tests (+25: `maintenance.test.ts`, `pretrip.test.ts`,
+`lib/__tests__/goal.test.ts`), tsc and `pnpm build` clean. Walked every path in headless Chromium on
+the built site (phone 390x844 and desktop 1440), live weather London → Bangkok: new visitor → front
+page check → 3-step sign-up → Today; forgotten check-in; program finished; keep-it rest day; away 5
+weeks / 8 days; offline same-day, stale, and pages opened with no connection; pre-trip sign-up, early,
+session (done / unwell / undo), travel-prep and arrival days; desktop. No console errors except the
+GoatCounter script, which the test machine's network blocks (not the app).
+
+- **1 Finish + keep-it + welcome back** (D44). After the last program day: "You finished" card
+  (adapted %, days done, minutes in heat; Keep it going / Change cities / New plan), then keep-it
+  mode — a session when ≥2 days since the last one, rest days between that don't decay (gap < 3),
+  7 projected keep-it days in the list/calendar, ring says "Program complete ✓". Away ≥7 days →
+  Welcome back (fresh plan re-reads home's recent weather / somewhere else → prefilled sign-up /
+  pick up where I left off if still inside the program / just check). Ring now uses the stretched
+  ramp (`effectiveRampDays`), fixing the "full adaptation Dec 15 vs doses rising to Dec 18" mismatch.
+  `lib/physiology/maintenance.ts`, `programPhase` in `client-program.ts`, `welcome-back.tsx`,
+  `status.tsx`.
+- **2 Offline** (D45). Each successful Today saves a copy (`climatize.lastView.v1`, `lib/offline.ts`).
+  No weather → that copy only if it's from today and the same place, with "You're offline — plan saved
+  at 12:50pm"; otherwise `offline.tsx`: no heat session, cooling basics, warning signs, retry (also
+  retries on the `online` event). `sw.js` v2 precaches the core pages + their `/_next/static` files;
+  page lookups ignore the query; an unsaved page gets a plain offline note (never another page — avoids
+  a redirect loop between `/` and `/today`).
+- **3 Log yesterday** (D46). Card on Today when yesterday had a session and no check-in: "Yes — felt
+  good" / "Yes — it was hard" / "Skipped" in one tap, or the full form at `/log?day=yesterday`. The
+  log form also prefills earlier answers when updating.
+- **4 Answer first on the phone** (D47). Compact hero, status cards, then one answer card (verdict,
+  headline, minutes, intensity, cooler windows, cautions), then tabs Plan / Weather / Progress; warning
+  signs always under the tabs. The answer card's top is at ~270px of 844, tabs at ~660. Desktop bento
+  kept; it gets the same status cards above the grid.
+- **7 Front page + 3-step sign-up** (D48). `/` is now a real page (pitch, the quick check, how it
+  works, who it's for); an inline script sends anyone with a saved plan to `/today` before paint.
+  Picking a city in the check runs it at once; "Want a daily plan for Bangkok? Start in 3 steps"
+  hands the place to sign-up via sessionStorage. Sign-up: Where (place, situation, home) → Health →
+  Confirm (goal worked out, changeable; units default from the browser language; same disclaimer).
+  `/check` reuses the panel (`app/check/check-panel.tsx`).
+- **8 Pre-trip** (D49). "I'm not there yet — travelling soon" + arrival date + stay length. Until
+  arrival Today shows the prep plan: countdown, destination peak (forecast ≤14 days, else 5-year
+  seasonal normal) vs home, today's bath/sauna session with one-tap check-in, schedule strip, "when you
+  land". On arrival day the normal program starts by itself; days 0–2 show a note about prep done.
+  `lib/physiology/pretrip.ts`, `buildPreTripView`, `app/today/pretrip.tsx`.
+- Smaller: How-it-works section + 5 DOI-checked sources (Pandolf 1998, Daanen 2018, Racinais 2015,
+  Zurawlew 2016, Scoon 2007); privacy note about the saved plan copy; `/check` in the sitemap;
+  VACATIONER label "Making the most of a hot trip".
+- **Gotcha (Next 16 compiler):** a JSX text that follows `{expr}` and wraps onto the next line can
+  lose its leading space in the build ("about 5 weekssince"). Fixed by writing that sentence as one
+  template string. Scan for it: grep the built chunks for `,"<words>` where the source has
+  `} <words>`.
+- **Known, not fixed:** engine caution texts are °C-only ("still feels about 32°C") even in °F mode
+  (pre-existing); pre-trip texts now give both units.
+- **Next:** owner tests on a phone, /save, redeploy. Remaining suggestions: 5 (start-session timer),
+  6 (add to calendar), 9 (backup/transfer). Q1 clinical review now also covers keep-it and pre-trip.
+
+## 2026-12-07 — Product/UX review (no code changed) — findings + suggested order of work
+
+First session since July. Owner asked for a review of the idea, how the app delivers it, and
+development suggestions. 144 tests + static build clean. I walked the built app in a headless phone
+(390x844) and desktop browser with live weather (London → Bangkok), plus seeded states for the
+unhappy paths. **Nothing built; only this entry. Not committed — owner runs /save.**
+
+**Verified defects (all reproduced):**
+- **No "after the program" state.** Past the last day the hero reads "Day 16 of 14" (a lapsed July
+  user: "Day 156 of 14"), the "Next 7 days" strip collapses to ONE bar (`buildProgramView` asks the
+  forecast for `max(1, totalDays - currentDay)` days), the program list is all past days under a
+  "Projected…" caption, and there is no completion / maintenance / welcome-back screen.
+- **Offline = blank.** With no connection `/today` shows only "Couldn't reach the weather service" —
+  no last plan, not even the warning-signs card. (The service worker caches the shell only.)
+- **A forgotten check-in is scored as a missed day** (`adaptationAfter` decays any day without a log)
+  and `/log` can only write the current day — no way to fill in yesterday.
+- **Ring vs ramp disagree for a big gap:** the ring uses the persona's raw `rampDays` (8) → "Full
+  adapt ~Dec 15", while the gap-stretched ramp (x1.4) keeps raising minutes for days after.
+- Small: the "Advanced ↑" pill follows the feedback signal, so it can sit beside a LOWER number when
+  the caution cap bites; heat-chart labels collide ("NOW" halo, "Caution 32" under the curve);
+  `/check` → "build a plan" drops the city just typed; sitemap omits `/check`; "Trip ends" is asked
+  of every goal but only the vacationer uses it; heatwave "nothing to do" still shows the Log button.
+
+**Delivery findings (measured on a phone):** `/` prerenders as "Loading…" then redirects to a
+3.4-screen sign-up form (submit at 3.1 screens) — there is no page that explains the idea. Mobile
+Today is 9.0 screens long and "Today's plan" starts 2.4 screens down (after heat curve, humidity,
+seasonal, verdict, 7-day, air); desktop leads with verdict + plan and is 3.6 screens. `/check` is the
+best first impression (verdict in <1 s, 2.2 screens) but is only linked from the footer.
+
+**Suggested order (owner to pick):** (1) the after-program/lapsed state + maintenance mode; (2) keep
+the last plan + warning signs offline; (3) "log yesterday"; (4) mobile Today: verdict + plan in the
+first screen, the rest behind tabs/collapsed; (5) a "Start session" mode (timer, sip prompts, stop-now
+signs, ends in the check-in); (6) "Add to calendar" for the session window (reminders with no server);
+(7) home page = short pitch + the check box, city carried into a 3-step sign-up, goal derived from
+facts instead of four self-picked goals; (8) pre-trip mode ("flying to X on date Y", reusing the
+heatwave sauna/hot-bath protocol) — also gives the app a winter life; (9) anonymous milestone counts
+(needs a privacy-note line → owner decision); (10) backup/transfer of the saved state. **Q1 (clinical
+review) is still the gate before promoting the app.**
+
+**Local-serving gotcha:** `python3 -m http.server` returns a directory LISTING for `/today/` (HTTP 200,
+wrong page). Use `/today.html` or a server that falls back to `<path>.html`.
+
 ## 2026-07-05 — Mobile: heat-curve up under "Coming from"; then Outdoor-air/Adaptation regrouped
 
 Two owner mobile-reorder requests (`app/today/page.tsx` only; desktop untouched; tsc + build clean each

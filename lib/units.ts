@@ -20,7 +20,7 @@ export function fmtTempRange(lowC: number, highC: number, units: Units): string 
 export const PERSONA_LABEL: Record<string, string> = {
   ACCLIMATIZER: "Acclimatizing to a hotter place",
   LEARN_TO_SWEAT: "Restoring my sweat response",
-  VACATIONER: "Salvaging a hot trip",
+  VACATIONER: "Making the most of a hot trip",
   HEATWAVE_READY: "Getting ready for a heatwave",
 };
 

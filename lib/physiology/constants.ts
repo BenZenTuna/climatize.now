@@ -219,6 +219,47 @@ export const HEATWAVE_PROTOCOL = {
   elevatedFactor: 0.7, // elevated-risk users get a shorter, gentler session
 } as const;
 
+// ---------------------------------------------------------------------------
+// After the program: keeping the adaptation ("maintenance"), and coming back.
+// Heat acclimatization decays without heat — roughly 2.5% of the gains per day
+// without exposure, faster for some markers — but it is HELD by intermittent
+// exposure, and re-induction after a lapse is quicker than the first time.
+// Sources: Pandolf 1998, "Time course of heat acclimation and its decay" (Int J
+// Sports Med 19 Suppl 2); Daanen, Racinais & Périard 2018, "Heat acclimation decay
+// and re-induction: a systematic review and meta-analysis" (Sports Med 48).
+// Tunable, pending the same clinician review as the other thresholds (Q1).
+// ---------------------------------------------------------------------------
+export const MAINTAIN = {
+  // A keep-it session is due once this many days have passed since the last one —
+  // the "every 2–3 days" rhythm (a session, a rest day, then the next session).
+  sessionEveryDays: 2,
+  // Planned rest days between keep-it sessions don't count as missed: a day without a
+  // session only decays the running total once the gap since the last session reaches this.
+  decayAfterGapDays: 3,
+  // No check-in and no visit for this many days → the app greets you with a
+  // "welcome back" choice instead of silently carrying on.
+  lapseDays: 7,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Pre-trip mode: preparing at home BEFORE flying somewhere hot. Same physiology as the
+// heatwave prepare phase — there's no ambient heat at home to train in, so short-term
+// heat acclimation uses ARTIFICIAL heat (post-exercise hot bath / sauna, dose constants
+// shared with HEATWAVE_PROTOCOL). Timing: start within the last ~2 weeks so the gains
+// haven't faded by arrival, build the dose session by session, and finish 1–2 days
+// before travel. Sources: Racinais et al. 2015 consensus, "Consensus recommendations on
+// training and competing in the heat" (Br J Sports Med 49); Zurawlew et al. 2016;
+// Scoon et al. 2007. Tunable, pending clinician review (Q1) — the sauna/hot-bath
+// contraindications especially.
+// ---------------------------------------------------------------------------
+export const PRETRIP = {
+  windowDays: 14, // prep sessions begin this many days before arrival
+  dailyFromDays: 7, // alternate days before this point, daily sessions from here on
+  lastSessionDays: 2, // the last session is 2 days out; the day before travel is a rest day
+  rampSessions: 5, // the artificial-heat dose reaches full after this many completed sessions
+  minGapC: 4, // a destination less than this much hotter than home needs no prep sessions
+} as const;
+
 // Recognition guidance shipped with EVERY plan (brief §4).
 export const RECOGNITION: RecognitionGuidance = {
   heatExhaustion: [

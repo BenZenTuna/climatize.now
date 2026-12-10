@@ -17,12 +17,16 @@ export function PlaceInput({
   onChange,
   onSelect,
   selected,
+  autoFocus = false,
+  ariaLabel,
 }: {
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
   onSelect: (p: GeoResult) => void;
   selected: GeoResult | null;
+  autoFocus?: boolean;
+  ariaLabel?: string;
 }) {
   const [suggestions, setSuggestions] = useState<GeoResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,6 +41,11 @@ export function PlaceInput({
       return;
     }
     const q = value.trim();
+    // Already showing a picked (or prefilled) place — nothing to search for.
+    if (selected && selected.label === value) {
+      setOpen(false);
+      return;
+    }
     if (q.length < 2) {
       setSuggestions([]);
       setOpen(false);
@@ -68,6 +77,8 @@ export function PlaceInput({
       <input
         type="text"
         autoComplete="off"
+        autoFocus={autoFocus}
+        aria-label={ariaLabel ?? placeholder}
         placeholder={placeholder}
         className={fieldClass}
         value={value}
