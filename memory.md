@@ -5,6 +5,28 @@ Newest entry at the top.
 
 ---
 
+## 2026-12-13 — Desktop Today redesign: sections, answer panel, charts (D50)
+
+Owner: the desktop page "is very scattered", asked for better UX, a professional look, and graphs to
+help navigate. Rebuilt the desktop layout only (lg+); the phone layout is unchanged (checked at 390).
+Committed and pushed at /done on 2026-12-13; **live only after the owner deploys from Coolify**. 172 tests (+3,
+`lib/__tests__/adaptation-series.test.ts`), tsc and `pnpm build` clean.
+
+- **New files:** `app/today/desktop-ui.tsx` (blocks), `app/today/desktop-charts.tsx` (AdaptationChart,
+  ProgramChart with click-a-day detail, MarkerTrends). `desktop.tsx` and `sidebar.tsx` rewritten.
+  `program-calendar.tsx` deleted (replaced by the bar chart). Icons `Calendar`, `TrendUp` added.
+- **Data:** `ProgramView.adaptationSeries` via exported `adaptationSeries()`; display only.
+- **Heat chart (shared):** optional `bare`; axis step 10°C/20°F when the range is tall; a threshold
+  label near the top moves to the left edge when the NOW readout would cover it (evenings).
+- **Checked in headless Chromium** on the built site, live weather: Bangkok mid-program (1024, 1280,
+  1440, 1920), Stockholm (no session needed), Dubai day 1 (no check-ins), Bangkok keep-it in °F;
+  hover readouts on both charts, clicking a day, and the sidebar following the scroll. Page is ~5
+  screens at 1440 (was 3.6) but in labelled sections; the answer + hourly chart fit the first screen.
+- **Not seen live:** a HARD_STOP day (can't pick the weather); its path shares the no-session code the
+  cold run exercised, and the verdict band uses the same SAFE copy as before.
+- **Screenshot helper** (session scratchpad, not kept): seeding `climatize.state.v1` with logs AND
+  `history` (else past days show 0 min); `SECTION=<id>` screenshots one section.
+
 ## 2026-12-08 — Built suggestions 1, 2, 3, 4, 7, 8 from the review (keep-it, offline, log yesterday, answer-first, front page + 3-step sign-up, pre-trip)
 
 Owner asked to build six of the nine review suggestions. All six are in; **not committed — owner runs

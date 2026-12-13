@@ -147,3 +147,16 @@ export const X = (p: P) => (
     <line x1="6" y1="6" x2="18" y2="18" />
   </Svg>
 );
+
+export const Calendar = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="18" rx="2" />
+    <path d="M16 2v4M8 2v4M3 10h18" />
+  </Svg>
+);
+export const TrendUp = (p: P) => (
+  <Svg {...p}>
+    <path d="M22 7 13.5 15.5 8.5 10.5 2 17" />
+    <path d="M16 7h6v6" />
+  </Svg>
+);

@@ -24,7 +24,18 @@ const LVL: Record<SafetyLevel, { c: string; w: string }> = {
  * scrub: a dot snaps to the nearest hour and the readout shows that hour's feels-like
  * and safety verdict.
  */
-export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units: Units; statsRow?: React.ReactNode }) {
+export function HeatClock({
+  curve,
+  units,
+  statsRow,
+  bare = false,
+}: {
+  curve: HeatCurve;
+  units: Units;
+  statsRow?: React.ReactNode;
+  /** No card chrome of its own (the desktop answer panel holds it). */
+  bare?: boolean;
+}) {
   const { feelsC: feels, levels, windows, nowHour, sky } = curve;
   const toDisp = (c: number) => Math.round(units === "F" ? (c * 9) / 5 + 32 : c);
   const fromDisp = (d: number) => (units === "F" ? ((d - 32) * 5) / 9 : d);
@@ -69,8 +80,9 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
   const px = bx(peakIdx), py = by(feels[peakIdx]);
 
   // Left temperature axis: gridlines at round display-unit values across the range.
-  const step = units === "F" ? 10 : 5; // 5°C or 10°F between labelled lines
   const loD = toDisp(lo), hiD = toDisp(hi);
+  // 5°C / 10°F between labelled lines, doubled on a cold day's tall range so they don't crowd.
+  const step = units === "F" ? (hiD - loD > 60 ? 20 : 10) : hiD - loD > 30 ? 10 : 5;
   const axisTicks: number[] = [];
   for (let d = Math.ceil(loD / step) * step; d <= hiD; d += step) axisTicks.push(d);
 
@@ -115,9 +127,18 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
     ? `${hourLabel(active)} · ${deg(feels[active])} · ${LVL[levels[active]].w}`
     : `NOW ${hourLabel(now)} · ${deg(feels[now])}`;
   const readoutColor = scrub ? LVL[levels[active]].c : "#1c1917";
+  // A threshold label near the top can sit under the readout (late in the day, the readout
+  // is at the right edge too): then that label moves to the left edge.
+  const readoutRight = readoutX + readout.length * 9.2;
+  const refLabelLeft = (v: number, text: string) => {
+    const y = by(v);
+    const right = W - pR - 2;
+    const left = right - text.length * 8;
+    return y < pT + 14 && left < readoutRight && right > readoutX;
+  };
 
   return (
-    <section className={DC_CARD}>
+    <section className={bare ? "" : DC_CARD}>
       <div className={`flex justify-between gap-3 ${statsRow ? "flex-wrap items-center" : "items-baseline"}`}>
         <span className={`${DC_MONO_HEAD} whitespace-nowrap`}>Today&apos;s heat · hourly</span>
         {statsRow ?? <span className="whitespace-nowrap font-mono text-[11px] text-[#a8a29e]">feels-like</span>}
@@ -157,14 +178,26 @@ export function HeatClock({ curve, units, statsRow }: { curve: HeatCurve; units:
           {windows.map((w, i) => (
             <rect key={`w${i}`} x={bx(w[0])} y={pT} width={bx(w[1]) - bx(w[0])} height={base - pT} fill="#059669" opacity={0.12} rx={5} />
           ))}
-          {refs.map(([v, c, label], i) => (
-            <g key={`r${i}`}>
-              <line x1={pL} x2={W - pR} y1={by(v)} y2={by(v)} stroke={c} strokeWidth={1.5} strokeDasharray="2 5" opacity={0.65} />
-              <text x={W - pR - 2} y={by(v) - 5} textAnchor="end" fontFamily='"Space Mono", monospace' fontSize={13} fontWeight={700} fill={c}>
-                {`${label} ${deg(v)}`}
-              </text>
-            </g>
-          ))}
+          {refs.map(([v, c, label], i) => {
+            const text = `${label} ${deg(v)}`;
+            const onLeft = refLabelLeft(v, text);
+            return (
+              <g key={`r${i}`}>
+                <line x1={pL} x2={W - pR} y1={by(v)} y2={by(v)} stroke={c} strokeWidth={1.5} strokeDasharray="2 5" opacity={0.65} />
+                <text
+                  x={onLeft ? pL + 4 : W - pR - 2}
+                  y={by(v) - 5}
+                  textAnchor={onLeft ? "start" : "end"}
+                  fontFamily='"Space Mono", monospace'
+                  fontSize={13}
+                  fontWeight={700}
+                  fill={c}
+                >
+                  {text}
+                </text>
+              </g>
+            );
+          })}
 
           <path d={area} fill={`url(#${areaId})`} />
           <path d={line} fill="none" stroke={`url(#${lineId})`} strokeWidth={3.5} strokeLinejoin="round" strokeLinecap="round" />

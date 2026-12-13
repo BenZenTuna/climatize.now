@@ -750,9 +750,51 @@ export interface ProgramView {
   units: Units;
   currentLabel: string;
   days: ProgramDay[];
+  /** % adapted day by day for the progress chart (absent in plans saved offline before it existed). */
+  adaptationSeries?: AdaptationPoint[];
+}
+
+/** One point of the adaptation chart: % adapted at the START of a program day. */
+export interface AdaptationPoint {
+  programDay: number;
+  pct: number;
+  /** After today: the same +1 adaptation-day/day projection the program list uses. */
+  projected: boolean;
 }
 
 const PROJECTED_DAILY_GAIN = 1.0;
+
+/** The chart shows at most this many days (a long keep-it run shows its recent weeks). */
+const ADAPTATION_SERIES_MAX_POINTS = 35;
+
+/**
+ * The adaptation curve for the desktop progress chart: the replayed real value for every
+ * day up to today, then the same projection the program list and the "full adapt" date
+ * use (+1 adaptation-day per day, capped like the plans), to the end of the program.
+ * Display only: nothing here feeds the plan or the safety overlay.
+ */
+export function adaptationSeries(
+  state: AppState,
+  totalDays: number,
+  currentDay: number,
+  rampDays: number,
+): AdaptationPoint[] {
+  const pct = (a: number) => Math.round(Math.min(1, a / rampDays) * 100);
+  const today = adaptationAfter(state, currentDay);
+  const last = Math.max(totalDays, currentDay);
+  const first = Math.max(0, last - (ADAPTATION_SERIES_MAX_POINTS - 1));
+  const out: AdaptationPoint[] = [];
+  for (let d = first; d <= last; d++) {
+    if (d <= currentDay) {
+      out.push({ programDay: d, pct: pct(adaptationAfter(state, d)), projected: false });
+    } else {
+      const projected = Math.min(60, today + (d - currentDay) * PROJECTED_DAILY_GAIN);
+      // Rounded down, so the line never shows 100% before the "full adapt" date does.
+      out.push({ programDay: d, pct: Math.floor(Math.min(1, projected / rampDays) * 100), projected: true });
+    }
+  }
+  return out;
+}
 
 export function programLength(state: AppState): number {
   if (state.persona === "VACATIONER") {
@@ -970,6 +1012,7 @@ export async function buildProgramView(state: AppState): Promise<ProgramView> {
     units: state.units,
     currentLabel: state.current.label,
     days,
+    adaptationSeries: adaptationSeries(state, totalDays, currentDay, rampDays),
   };
 }
 

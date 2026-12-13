@@ -994,3 +994,31 @@ days 14–8, daily 7–2, rest the day before travel. No dose credit carries int
 still starts gently (a bath is not the destination's heat); only a note says the prep should help.
 No prep is suggested when the destination isn't meaningfully hotter (gap < 4°C or below the stimulus
 floor).
+
+---
+
+## 2026-12-13 — Desktop Today redesigned into sections with charts
+
+**D50 — The desktop Today page (lg+) is one page in fixed sections, led by an answer panel, with
+the sidebar following the scroll.** Owner: the desktop page was scattered and hard to navigate; asked
+for a friendlier, more professional and more visual page with graphs. The old bento mixed seven
+differently coloured boxes in one column, showed the current weather twice, and put the hourly heat
+chart ~1,300px down. Now:
+- **Answer panel first** (above the fold at 1440×900): verdict band, today's headline, a strip of
+  key numbers (minutes + intensity, best time, peak heat; on a no-session day: none / peak / tonight),
+  cautions, the check-in button, and the hourly heat chart beside it (stacked below xl).
+- **Then sections, each with a heading:** Your session (steps + get ready) · Conditions & recovery
+  (humidity / seasonal / air / UV as gauge tiles, rest of day, tonight) · Your progress (ring +
+  adaptation curve + body-marker trends) · Your program (a bar per day, click for that day's plan,
+  beside the 7-day forecast) · Warning signs (always on the page).
+- **Sidebar:** the check-in button, the section list highlighting the one being read, a small
+  program meter. Change cities / Start over (behind its confirm) unchanged.
+- **One data addition:** `ProgramView.adaptationSeries` (`adaptationSeries()` in client-program):
+  the replayed % per day up to today, then the same +1 adaptation-day/day projection the program
+  list and "full adapt" date already use (rounded down, so it never shows 100% before that date).
+  Display only. Optional on the type, so a plan saved offline before it existed still renders.
+- Engine, safety overlay, thresholds, plan text: untouched; every word shown comes from the view.
+  The phone layout is unchanged; the shared heat chart only gained an optional `bare` mode, wider
+  axis steps on a tall (cold-day) range, and moves a threshold label left when the NOW readout
+  would cover it.
+
